@@ -1,0 +1,144 @@
+"use client";
+/**
+ * Client for the optional UniConvert processing API (FastAPI, see /api).
+ * The API is only used by tools that cannot run in a browser.
+ */
+import { ToolError } from "@/lib/pdf/client";
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+export interface Capabilities {
+  version: string;
+  engines: Record<string, boolean>; // libreoffice, pdf2docx, pdfplumber, ytdlp, ffmpeg
+  limits: { maxUploadMb: number; maxDownloadMb: number; jobTtlSeconds: number };
+}
+
+let capsPromise: Promise<Capabilities | null> | null = null;
+
+export function getCapabilities(force = false): Promise<Capabilities | null> {
+  if (!API_URL) return Promise.resolve(null);
+  if (force) capsPromise = null;
+  capsPromise ??= fetch(`${API_URL}/api/health`, { cache: "no-store", signal: AbortSignal.timeout(45_000) })
+    .then((r) => (r.ok ? (r.json() as Promise<Capabilities>) : null))
+    .catch(() => {
+      capsPromise = null;
+      return null;
+    });
+  return capsPromise;
+}
+
+async function readError(status: number, text: string): Promise<ToolError> {
+  try {
+    const j = JSON.parse(text) as { detail?: string | { msg?: string }[] };
+    const d = typeof j.detail === "string" ? j.detail : j.detail?.[0]?.msg;
+    if (d) return new ToolError(d, status === 429 ? "rate-limited" : status === 413 ? "too-large" : "server");
+  } catch {
+    /* not JSON */
+  }
+  if (status === 429) return new ToolError("Too many requests. Please wait a minute and try again.", "rate-limited");
+  if (status === 413) return new ToolError("This file is larger than the server allows.", "too-large");
+  if (status >= 500) return new ToolError("The conversion server had a problem. Please try again shortly.", "server");
+  return new ToolError(`Request failed (${status}).`, "server");
+}
+
+export interface UploadProgress {
+  phase: "upload" | "processing" | "download";
+  ratio: number;
+}
+
+/**
+ * Uploads a file for conversion and returns the converted file.
+ * Upload and download progress are reported; abort with the signal.
+ */
+export function convertOnServer(
+  endpoint: string,
+  file: File,
+  fields: Record<string, string>,
+  opts: { signal?: AbortSignal; onProgress?: (p: UploadProgress) => void } = {},
+): Promise<{ blob: Blob; filename: string | null }> {
+  if (!API_URL) {
+    return Promise.reject(new ToolError("This tool needs the UniConvert processing server, which is not configured for this deployment.", "no-backend"));
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}${endpoint}`);
+    xhr.responseType = "blob";
+    xhr.timeout = 6 * 60_000;
+    const form = new FormData();
+    form.append("file", file, file.name);
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) opts.onProgress?.({ phase: "upload", ratio: e.loaded / e.total });
+    };
+    xhr.upload.onload = () => opts.onProgress?.({ phase: "processing", ratio: 0 });
+    xhr.onprogress = (e) => {
+      if (e.lengthComputable) opts.onProgress?.({ phase: "download", ratio: e.loaded / e.total });
+    };
+    xhr.onload = async () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const cd = xhr.getResponseHeader("content-disposition") ?? "";
+        const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(cd);
+        resolve({ blob: xhr.response as Blob, filename: m ? decodeURIComponent(m[1] ?? m[2]) : null });
+      } else {
+        const text = xhr.response instanceof Blob ? await xhr.response.text() : "";
+        reject(await readError(xhr.status, text));
+      }
+    };
+    xhr.onerror = () => reject(new ToolError("Could not reach the conversion server. It may be starting up (free hosting sleeps when idle) — try again in a minute.", "network"));
+    xhr.ontimeout = () => reject(new ToolError("The conversion took too long and was stopped.", "timeout"));
+    xhr.onabort = () => reject(new ToolError("Cancelled.", "cancelled"));
+    opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(form);
+  });
+}
+
+export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!API_URL) throw new ToolError("The processing server is not configured for this deployment.", "no-backend");
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...(init.headers ?? {}) },
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
+    throw new ToolError("Could not reach the processing server. It may be waking up — try again in a minute.", "network");
+  }
+  const text = await res.text();
+  if (!res.ok) throw await readError(res.status, text);
+  return JSON.parse(text) as T;
+}
+
+/** Streams a download with progress into a Blob. */
+export async function downloadWithProgress(url: string, signal: AbortSignal, onProgress: (received: number, total: number) => void) {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
+    throw new ToolError("The download was interrupted by a network error.", "network");
+  }
+  if (!res.ok || !res.body) throw await readError(res.status, await res.text().catch(() => ""));
+  const total = Number(res.headers.get("content-length")) || 0;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      onProgress(received, total);
+    }
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
+    throw new ToolError("The download was interrupted.", "network");
+  }
+  const cd = res.headers.get("content-disposition") ?? "";
+  const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(cd);
+  return {
+    blob: new Blob(chunks as BlobPart[], { type: res.headers.get("content-type") ?? "application/octet-stream" }),
+    filename: m ? decodeURIComponent(m[1] ?? m[2]) : null,
+  };
+}

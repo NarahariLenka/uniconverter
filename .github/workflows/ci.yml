@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web — lint, types, unit, build, e2e
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Generate fixtures
+        run: |
+          pip install pillow openpyxl python-docx imageio-ffmpeg
+          python e2e/fixtures/make_fixtures.py
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          CI: "1"
+
+  api:
+    name: API — tests inside the production Docker image (incl. LibreOffice)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t uniconvert-api ./api
+      - name: Run test suite in the image
+        run: >
+          docker run --rm -v "$PWD/api/tests:/srv/tests:ro" -v "$PWD/api/pytest.ini:/srv/pytest.ini:ro"
+          uniconvert-api sh -c "pip install --user -q pytest==9.2.0 python-docx==1.2.0 && python -m pytest -p no:cacheprovider"

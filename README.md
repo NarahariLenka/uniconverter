@@ -1,0 +1,166 @@
+# UniConvert
+
+**One Platform. Every File. Endless Possibilities.**
+
+UniConvert is an open-source, privacy-first platform with **48 file tools**: a complete PDF toolkit, document conversion, image processing, audio/video processing and a permitted-media downloader. **41 tools run entirely in the browser** — files never leave the user's device. The remaining 7 use a small, hardened processing API that deletes every file immediately after use.
+
+- **Website:** Next.js 16 · TypeScript · Tailwind CSS 4 — statically generated, Lighthouse 98–99 / 100 / 100 / 100
+- **Processing API:** Python FastAPI · LibreOffice · pdf2docx · pdfplumber · yt-dlp · FFmpeg — one Docker image
+- **Tests:** 38 unit (web) · 65 API (pytest) · 50 browser end-to-end (Playwright), incl. 7 full-stack and 2 mobile
+
+| Document | Purpose |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How it's built, where each tool runs, how to add a tool |
+| [SECURITY.md](SECURITY.md) | Threat model, controls, reporting vulnerabilities |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Free hosting options, costs, limits, step-by-step deploys |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow and standards |
+
+---
+
+## Feature status matrix
+
+Legend: ✅ implemented **and verified by an automated test that checks the output file** · ☑️ implemented, verified manually or by build/unit level only · ⚠️ implemented with a documented limitation.
+"Runs in" — 🖥 the user's browser, ☁️ the processing API.
+
+### PDF toolkit
+| Tool | Runs in | Status | Verified by |
+| --- | --- | --- | --- |
+| Merge PDF (drag-reorder, previews, custom name) | 🖥 | ✅ | e2e: keyboard reorder, name, page count |
+| Split PDF (ranges / every N / every page, ZIP) | 🖥 | ✅ | e2e + unit |
+| Extract pages (click or type ranges) | 🖥 | ✅ | e2e + unit |
+| Delete pages | 🖥 | ✅ | unit (+ shared page editor e2e) |
+| Organize PDF (drag reorder, rotate, remove) | 🖥 | ✅ | e2e: rotation + removal verified |
+| Rotate PDF | 🖥 | ✅ | unit |
+| Compress PDF (lossless / strong) | 🖥 | ⚠️ ✅ | e2e both modes. Strong mode rasterises pages (text no longer selectable) |
+| Add page numbers | 🖥 | ✅ | e2e + unit |
+| Watermark (Unicode, centred/tiled) | 🖥 | ✅ | e2e + unit (Cyrillic) |
+| Protect PDF (AES-256 + permissions) | 🖥 | ✅ | e2e: opens only with password |
+| Unlock PDF (correct password only) | 🖥 | ✅ | e2e: wrong password rejected |
+| Edit metadata | 🖥 | ✅ | e2e: values read back |
+| Images → PDF | 🖥 | ✅ | e2e (JPG + PNG + WebP) |
+| PDF → images (JPG/PNG, DPI, ranges) | 🖥 | ✅ | e2e: JPEG signatures checked |
+
+### Document conversion
+| Tool | Runs in | Status | Verified by |
+| --- | --- | --- | --- |
+| PDF → Word (DOCX) | ☁️ pdf2docx | ✅ | API test + full-stack e2e (text read back from DOCX) |
+| Word → PDF | ☁️ LibreOffice | ☑️ | API test runs in CI inside the Docker image (LibreOffice not installed on the dev machine) |
+| PDF → Excel | ☁️ pdfplumber | ⚠️ ✅ | API test: table cells read back. Text-based PDFs with aligned tables only |
+| Excel → PDF | ☁️ LibreOffice | ☑️ | same LibreOffice path as Word → PDF (CI) |
+| PDF → PowerPoint | 🖥 pdf.js + pptxgenjs | ⚠️ ✅ | e2e: one slide per page. Slides are page images (not editable text) |
+| PowerPoint → PDF | ☁️ LibreOffice | ☑️ | same LibreOffice path (CI) |
+| PDF → JPG / PDF → PNG | 🖥 | ✅ | e2e |
+| JPG → PDF / PNG → PDF | 🖥 | ✅ | e2e (shared images→PDF engine) |
+| Word → TXT | 🖥 mammoth | ⚠️ ✅ | e2e: text read back. DOCX only (not legacy .doc) |
+| TXT → PDF | 🖥 | ⚠️ ✅ | e2e + unit. Latin/Greek/Cyrillic; CJK/emoji become “?” |
+| CSV → Excel | 🖥 SheetJS | ✅ | e2e: delimiter detection, cell types |
+| Excel → CSV | 🖥 SheetJS | ✅ | e2e: one CSV per sheet, Unicode |
+| HTML → PDF | ☁️ LibreOffice | ⚠️ ☑️ | sanitiser unit-tested (scripts/remote resources stripped); rendering via LibreOffice in CI. Uploaded files only — no live URLs (SSRF) |
+| OCR (images & scanned PDFs → text / searchable PDF) | 🖥 Tesseract | ✅ | e2e: “quick brown fox” recognised |
+
+### Images
+| Tool | Runs in | Status | Verified by |
+| --- | --- | --- | --- |
+| JPG → PNG, PNG → JPG, → WebP, WebP → JPG/PNG | 🖥 | ✅ | e2e: output signatures |
+| HEIC → JPG/PNG | 🖥 libheif | ☑️ | build + shared decode path; no HEIC fixture in CI (encoder unavailable) |
+| Compress (quality, max width, before/after) | 🖥 | ✅ | e2e incl. compare view |
+| Resize (px / %, aspect lock, batch) | 🖥 | ✅ | e2e: exact dimensions |
+| Crop (visual + exact px, aspect presets) | 🖥 | ✅ | e2e: exact dimensions |
+| Rotate / flip | 🖥 | ✅ | e2e: dimensions swapped |
+| Invalid / disguised files rejected | 🖥 | ✅ | e2e (executable renamed .jpg) |
+
+### Audio & video (FFmpeg compiled to WebAssembly)
+| Tool | Runs in | Status | Verified by |
+| --- | --- | --- | --- |
+| MP4 → MP3 | 🖥 | ✅ | e2e |
+| Audio converter (MP3, WAV, AAC/M4A, OGG, FLAC) | 🖥 | ✅ | e2e: WAV→MP3, MP3→WAV |
+| Extract audio (lossless copy / MP3 / WAV) | 🖥 | ☑️ | shares the tested engine path |
+| Compress video (H.264 presets) | 🖥 | ⚠️ ☑️ | e2e covers start + cancel; in-browser encoding is slow (≈0.2–1× real time) |
+| Trim video / trim audio (fast copy or precise) | 🖥 | ✅ | e2e (audio) |
+| Video converter (MP4, WebM, MOV, MKV) | 🖥 | ☑️ | shares the tested engine path |
+| Video → GIF (palette-optimised) | 🖥 | ✅ | e2e: GIF89a |
+| Cancellation | 🖥 | ✅ | e2e |
+
+### Media downloader
+| Capability | Status | Verified by |
+| --- | --- | --- |
+| Platform detection, title, thumbnail, duration, uploader, licence | ✅ | full-stack e2e (live Wikimedia Commons) |
+| Policy engine: YouTube only when Creative Commons; others require ownership/permission confirmation; official alternatives shown | ✅ | live test: non-CC YouTube refused server-side; unit tests |
+| MP4 resolution choice · audio-only MP3 | ✅ | live: MP4 (`ftypisom`) and MP3 (`ID3`) produced |
+| Server progress → browser download progress · cancellation | ✅ | full-stack e2e |
+| Direct media links (validated redirects, size caps, content sniffing) | ✅ | API lifecycle test |
+| SSRF protection (private IPs, metadata endpoints, redirects, DNS) | ✅ | 25+ API tests + e2e |
+| Never bypasses DRM, login, paywalls, private accounts | ✅ by design | no cookies/credentials; DRM formats rejected; generic extractor disabled |
+
+**Honest limits:** Instagram/Facebook content usually requires login, so most links fail by design. Platforms frequently block cloud-server IPs; extraction can break until yt-dlp is updated. See [DEPLOYMENT.md](DEPLOYMENT.md#what-works-for-free).
+
+### Platform & UX
+✅ Landing page · global search (combobox) · command palette (Ctrl/⌘ K) · category filters · favourites & recents (local only) · light/dark/system theme · drag-and-drop, paste and browse uploads · batch processing · per-file progress · cancellation · individual & ZIP downloads · previews (PDF pages, images, audio/video, text) · before/after compare · accessible notifications · skeletons · empty states · 404 · privacy policy · terms · mobile layout (e2e on Pixel 7) · sitemap · robots · Open Graph image · JSON-LD · canonical URLs · security headers/CSP.
+
+---
+
+## Local development
+
+Requirements: **Node.js ≥ 20.9**, **Python 3.12**, optionally Docker.
+
+```bash
+# Website (browser tools work without the API)
+cd web
+npm install
+npm run dev                # http://localhost:3000
+
+# Processing API (optional, enables the 7 server tools)
+cd api
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+ALLOWED_ORIGINS=http://localhost:3000 uvicorn app.main:app --port 8000
+# then start the website with: NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+LibreOffice (`soffice`) and FFmpeg must be on `PATH` for Office→PDF and media post-processing, or simply use Docker:
+
+```bash
+docker compose up --build   # website :3000, API :8000 — everything enabled
+```
+
+### Tests
+
+```bash
+cd web
+npm run lint && npm run typecheck
+npm test                                   # unit tests (Vitest)
+npm run build
+python e2e/fixtures/make_fixtures.py       # once: generates test files (needs Pillow, openpyxl, python-docx, imageio-ffmpeg)
+npx playwright install chromium            # once
+npm run test:e2e                           # desktop + mobile browser tests
+E2E_FULLSTACK=1 npm run test:e2e           # + full-stack tests (API on :8000, site built with NEXT_PUBLIC_API_URL)
+
+cd ../api && python -m pytest              # API tests
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause & fix |
+| --- | --- |
+| “Could not download the media engine” | The FFmpeg engine (~31 MB) loads from jsDelivr, falling back to unpkg. A firewall, VPN or TLS-intercepting proxy may block it. Allow those CDNs. |
+| OCR stuck on “Loading OCR engine” | Tesseract and language data load from jsDelivr on first use; same as above. |
+| Server tools say “isn't connected to this deployment” | `NEXT_PUBLIC_API_URL` was not set at **build** time. Set it and rebuild/redeploy. |
+| Server tools: “not responding” for ~1 minute | Free hosts sleep when idle; the first request wakes them. Retry after a minute. |
+| CORS error in the browser console | Add your website's exact origin to the API's `ALLOWED_ORIGINS`. |
+| “Too many requests” | Per-IP rate limit (defaults: 10 conversions/min, 20 media requests/min). Adjust via env. |
+| Word/Excel/PowerPoint → PDF returns 503 | LibreOffice isn't installed where the API runs. Use the Docker image. |
+| Downloader: “requires signing in or is private” | Expected for private/login-only content. UniConvert never uses accounts. |
+| Downloader: platform “refusing requests” | The platform blocks your server's IP (common on cloud hosts). See `MEDIA_PROXY` in DEPLOYMENT.md, or update yt-dlp. |
+| WebP output fails on Safari < 17 | Safari couldn't encode WebP before v17. Use another browser or format. |
+| Very large files crash the tab | In-browser tools are limited by device memory (~700 MB media, a few hundred MB for PDFs). Use smaller files. |
+| `npm run build` fails fetching Google Fonts | The build downloads fonts once; check network access. |
+
+---
+
+## Licences
+
+UniConvert is licensed under the **GNU AGPL-3.0** (required because the API uses PyMuPDF, which is AGPL). If you run a modified version as a public service you must offer its source — set `NEXT_PUBLIC_SOURCE_URL` and a “Source code” link appears in the footer.
+
+Key dependencies: pdf-lib (@cantoo fork, MIT) · PDF.js (Apache-2.0) · ffmpeg.wasm (MIT wrapper; core GPL-2.0+) · tesseract.js (Apache-2.0) · SheetJS CE (Apache-2.0) · mammoth (BSD-2) · pptxgenjs (MIT) · heic2any (MIT; libheif LGPL) · JSZip (MIT/GPL-3 dual) · cmdk, dnd-kit, next-themes, lucide (MIT/ISC) · Next.js (MIT) · FastAPI (MIT) · LibreOffice (MPL-2.0) · pdf2docx (MIT) · PyMuPDF (AGPL-3.0) · pdfplumber (MIT) · openpyxl (MIT) · yt-dlp (Unlicense) · FFmpeg (LGPL/GPL) · nh3 (MIT) · Noto Sans (SIL OFL 1.1).
