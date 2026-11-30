@@ -48,6 +48,15 @@ def safe_env(home: Path) -> dict[str, str]:
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
         "PYTHONIOENCODING": "utf-8",
+        # Numeric libraries (OpenBLAS/OpenMP via numpy/OpenCV in pdf2docx) size
+        # their thread pools to the *host* CPU count, which on shared cloud
+        # hosts can blow past the per-process memory limit. One thread is
+        # also the right choice on a 0.1-CPU plan.
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1",
+        "OPENCV_FOR_THREADS_NUM": "1",
     }
     for key in ("SYSTEMROOT", "PYTHONPATH", "VIRTUAL_ENV"):  # needed on Windows / venvs
         if key in os.environ:

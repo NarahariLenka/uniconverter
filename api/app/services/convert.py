@@ -1,6 +1,7 @@
 """Document conversion services (LibreOffice, pdf2docx, pdfplumber)."""
 from __future__ import annotations
 
+import logging
 import shutil
 from pathlib import Path
 
@@ -8,6 +9,14 @@ import nh3
 
 from ..config import settings
 from .sandbox import ConversionError, run, run_python_worker
+
+log = logging.getLogger("uniconvert.convert")
+
+
+def _log_failure(engine: str, result) -> None:
+    """Logs exit status and the tail of stderr for diagnosis (never file contents or names)."""
+    tail = " | ".join((result.stderr or b"")[-300:].decode("utf-8", "replace").splitlines())
+    log.warning("%s failed: exit=%s stderr=%s", engine, result.returncode, tail)
 
 
 def soffice_binary() -> str | None:
@@ -46,6 +55,7 @@ def office_to_pdf(src: Path, workdir: Path, *, html: bool = False) -> Path:
     result = run(cmd, cwd=workdir, timeout=settings.convert_timeout, mem_mb=2048)
     produced = list(out.glob("*.pdf"))
     if result.returncode != 0 or not produced or produced[0].stat().st_size == 0:
+        _log_failure("libreoffice", result)
         raise ConversionError("LibreOffice could not convert this document. It may be corrupted, password-protected or use an unsupported feature.")
     return produced[0]
 
@@ -70,6 +80,7 @@ def pdf_to_docx(src: Path, workdir: Path) -> Path:
     if result.returncode == 3:
         raise ConversionError("This PDF is password-protected. Unlock it first with the Unlock PDF tool.")
     if result.returncode != 0 or not dst.exists():
+        _log_failure("pdf2docx", result)
         raise ConversionError("This PDF could not be converted to Word. It may be corrupted or have an unusual structure.")
     return dst
 
@@ -82,6 +93,7 @@ def pdf_to_xlsx(src: Path, workdir: Path) -> Path:
     if result.returncode == 5:
         raise ConversionError("No tables were found in this PDF. Table extraction needs a text-based PDF (not a scan) with clearly aligned or ruled tables.")
     if result.returncode != 0 or not dst.exists():
+        _log_failure("pdfplumber", result)
         raise ConversionError("Tables could not be extracted from this PDF.")
     return dst
 
