@@ -53,7 +53,7 @@ export default function AboutPage() {
       <p>
         The website works on its own: every in-browser tool is fully functional without a backend. To enable the {TOOLS.filter((t) => t.runtime === "server").length} server tools, run the
         UniConvert API container (see <code>DEPLOYMENT.md</code> in the repository) and set <code>NEXT_PUBLIC_API_URL</code> to its address when building the website. The API runs on any host
-        that can run Docker, including free tiers such as Hugging Face Spaces.
+        that can run Docker, including free tiers such as Render.
       </p>
     </Prose>
   );

@@ -1,0 +1,46 @@
+# Render Blueprint for the UniConvert processing API (free plan, ₹0).
+# Import: https://dashboard.render.com/blueprint/new?repo=https://github.com/NarahariLenka/uniconverter
+#
+# Free plan: 0.1 CPU, 512 MB RAM, sleeps after 15 min idle (~1 min wake-up).
+# Without a payment method on the account, exceeding free limits suspends the
+# service instead of billing — so this can never cost money.
+# No secrets are needed or stored here.
+services:
+  - type: web
+    name: uniconverter-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: ALLOWED_ORIGINS
+        value: https://uniconverter-app.vercel.app,https://uniconverter-sepia.vercel.app,https://uniconverter-naraharilenka2007-1438.vercel.app
+      - key: ALLOWED_ORIGIN_REGEX
+        value: ^https://uniconverter-[a-z0-9]+-naraharilenka2007-1438\.vercel\.app$
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      # Tuned for 512 MB RAM / 0.1 CPU.
+      - key: MAX_UPLOAD_MB
+        value: "20"
+      - key: MAX_PDF_PAGES
+        value: "30"
+      - key: MAX_CONCURRENT_CONVERSIONS
+        value: "1"
+      - key: MAX_CONCURRENT_DOWNLOADS
+        value: "1"
+      - key: MAX_JOBS_PER_IP
+        value: "1"
+      - key: CONVERT_TIMEOUT_SECONDS
+        value: "240"
+      - key: MAX_DOWNLOAD_MB
+        value: "200"
+      - key: MAX_VIDEO_HEIGHT
+        value: "720"
+      - key: DOWNLOAD_TIMEOUT_SECONDS
+        value: "900"

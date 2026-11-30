@@ -18,7 +18,7 @@ let capsPromise: Promise<Capabilities | null> | null = null;
 export function getCapabilities(force = false): Promise<Capabilities | null> {
   if (!API_URL) return Promise.resolve(null);
   if (force) capsPromise = null;
-  capsPromise ??= fetch(`${API_URL}/api/health`, { cache: "no-store", signal: AbortSignal.timeout(45_000) })
+  capsPromise ??= fetch(`${API_URL}/api/health`, { cache: "no-store", signal: AbortSignal.timeout(90_000) })
     .then((r) => (r.ok ? (r.json() as Promise<Capabilities>) : null))
     .catch(() => {
       capsPromise = null;

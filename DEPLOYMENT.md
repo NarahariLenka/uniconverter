@@ -5,7 +5,7 @@ UniConvert has two independently deployable parts:
 | Part | What it needs | Recommended free option |
 | --- | --- | --- |
 | **Website** (`web/`) | Static hosting with headers | **Vercel Hobby** (or Cloudflare Pages / Netlify) |
-| **Processing API** (`api/`) | A Docker container (~1.5 GB image, 1–2 GB RAM recommended) | **Hugging Face Spaces (Docker, free CPU)** — or Render free, or self-host |
+| **Processing API** (`api/`) | A Docker container (~1.5 GB image) | **Render free web service** (`render.yaml` Blueprint) — or self-host |
 
 The website is fully useful **without** the API: 41 of 48 tools run in the browser.
 
@@ -37,28 +37,19 @@ CLI alternative: `cd web && npx vercel` (login once with `npx vercel login`), th
 
 Bandwidth: every visitor downloads the site (~0.5 MB) and, for media/OCR tools, engines from jsDelivr (not your bandwidth).
 
-## 2. API on Hugging Face Spaces (free, Docker)
+## 2. API on Render (free web service, Docker) — recommended
 
-1. Create a free account at huggingface.co → *New Space* → SDK **Docker** → hardware **CPU basic (free)**.
-2. Push the contents of `api/` to the Space repository (the `Dockerfile` must be at the Space root). Add a `README.md` with Space metadata:
-   ```yaml
-   ---
-   title: UniConvert API
-   sdk: docker
-   app_port: 7860
-   ---
-   ```
-3. Space *Settings → Variables*:
-   * `ALLOWED_ORIGINS` = `https://<project>.vercel.app`
-   * `TRUST_PROXY_HEADERS` = `true`
-4. Your API URL is `https://<user>-<space>.hf.space`. Check `…/api/health` shows the engines as `true`.
-5. Set `NEXT_PUBLIC_API_URL` in Vercel and redeploy.
+The repository contains a `render.yaml` Blueprint that pins the **free plan** and Singapore region and sets every variable (no secrets needed).
 
-Notes: free Spaces sleep after a period of inactivity and wake on the next request; the UI shows a “waking up” state and a Retry button. Review Hugging Face's content policy regarding the downloader; you can disable it by not deploying it (remove the media router) if in doubt.
+1. Sign up at render.com with GitHub (no card needed) and allow access to the repository.
+2. Open `https://dashboard.render.com/blueprint/new?repo=https://github.com/<you>/<repo>` → **Apply**.
+3. Wait for the first build (~5–10 min: LibreOffice is large). Check `https://<service>.onrender.com/api/health`.
+4. Set `NEXT_PUBLIC_API_URL` to that URL in Vercel and redeploy the website.
 
-## 2b. API on Render (free web service, Docker)
+Free plan reality: **0.1 CPU, 512 MB RAM**, sleeps after 15 min idle and takes about a minute to wake (the website shows a “waking up” state). 750 instance-hours per month. The Blueprint lowers limits to fit (20 MB uploads, 30-page PDFs, one job at a time, 720p/200 MB downloads). Without a payment method on the account, going over free limits **suspends** the service until next month instead of billing — so it stays ₹0.
 
-New → Web Service → connect repo → Root Directory `api` → Runtime **Docker** → Instance **Free**. Env: `PORT=10000`, `ALLOWED_ORIGINS`, `TRUST_PROXY_HEADERS=true`. Free instances have **512 MB RAM**; LibreOffice can run out of memory on large documents — set `MAX_CONCURRENT_CONVERSIONS=1`, `MAX_UPLOAD_MB=20`. Instances spin down when idle (cold start ~1 minute).
+### Why not Hugging Face Spaces?
+As of late 2026, Hugging Face requires a paid PRO subscription to host Docker (and Gradio) Spaces on free CPU; only static Spaces are free. The API still runs there unchanged if you have PRO (`app_port: 7860`).
 
 ## 3. Self-hosting (any VPS or home server)
 
