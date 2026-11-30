@@ -55,6 +55,8 @@ class Settings:
 
     # Only trust X-Forwarded-For when running behind a known reverse proxy.
     trust_proxy: bool = _bool("TRUST_PROXY_HEADERS", False)
+    # Headers set by the trusted edge, checked in order (lower-case).
+    client_ip_headers: list[str] = field(default_factory=lambda: [h.lower() for h in _list("CLIENT_IP_HEADERS", "cf-connecting-ip,true-client-ip,x-real-ip")])
     tmp_root: Path = Path(os.environ.get("UNICONVERT_TMP", Path(tempfile.gettempdir()) / "uniconvert"))
     ffmpeg_location: str | None = os.environ.get("FFMPEG_LOCATION") or None
     soffice_path: str | None = os.environ.get("SOFFICE_PATH") or None

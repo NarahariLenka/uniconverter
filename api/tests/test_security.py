@@ -165,3 +165,30 @@ def test_generic_extractor_never_enabled():
     for p in PLATFORMS:
         assert "generic" not in p.extractors
         assert all(e and e != ".*" for e in p.extractors)
+
+
+def _req(headers: dict[str, str], peer: str = "10.0.0.9"):
+    from starlette.requests import Request
+
+    return Request({"type": "http", "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()], "client": (peer, 1234)})
+
+
+def test_client_ip_ignores_headers_unless_proxy_trusted():
+    from app.security import ratelimit
+
+    object.__setattr__(ratelimit.settings, "trust_proxy", False)
+    assert ratelimit.client_ip(_req({"cf-connecting-ip": "1.2.3.4", "x-forwarded-for": "5.6.7.8"})) == "10.0.0.9"
+
+
+def test_client_ip_prefers_edge_header_behind_trusted_proxy():
+    from app.security import ratelimit
+
+    object.__setattr__(ratelimit.settings, "trust_proxy", True)
+    try:
+        # Edge header wins over a client-forged X-Forwarded-For chain.
+        assert ratelimit.client_ip(_req({"cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "6.6.6.6, 198.51.100.1"})) == "203.0.113.7"
+        # Fallback: right-most X-Forwarded-For entry; garbage ignored.
+        assert ratelimit.client_ip(_req({"x-forwarded-for": "6.6.6.6, 198.51.100.1"})) == "198.51.100.1"
+        assert ratelimit.client_ip(_req({"cf-connecting-ip": "not-an-ip"})) == "10.0.0.9"
+    finally:
+        object.__setattr__(ratelimit.settings, "trust_proxy", False)

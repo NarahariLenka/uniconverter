@@ -31,12 +31,14 @@ class JobBody(BaseModel):
     attest: bool = False
 
 
-def _job_or_404(job_id: str, request: Request) -> media.Job:
+def _job_or_404(job_id: str) -> media.Job:
+    """The 128-bit random job ID is a capability: knowing it grants access.
+    (Not bound to the client IP — that breaks behind proxies and on mobile
+    networks whose IP changes mid-download.)"""
     if not JOB_ID.match(job_id):
         raise HTTPException(404, "Download not found.")
     job = media.jobs.get(job_id)
-    # Jobs are only visible to the IP that created them (IDs are also unguessable).
-    if not job or job.owner != client_ip(request):
+    if not job:
         raise HTTPException(404, "Download not found or expired.")
     return job
 
@@ -77,13 +79,13 @@ async def create_job(body: JobBody, request: Request):
 
 
 @router.get("/jobs/{job_id}", dependencies=[Depends(limit("poll", settings.rate_poll_per_min))])
-async def job_status(job_id: str, request: Request):
-    return _job_or_404(job_id, request).public()
+async def job_status(job_id: str):
+    return _job_or_404(job_id).public()
 
 
 @router.get("/jobs/{job_id}/file")
-async def job_file(job_id: str, request: Request):
-    job = _job_or_404(job_id, request)
+async def job_file(job_id: str):
+    job = _job_or_404(job_id)
     if job.status != "ready" or not job.path or not job.path.exists():
         raise HTTPException(409, "This download is not ready.")
     if job.delivered:
@@ -103,7 +105,7 @@ async def job_file(job_id: str, request: Request):
 
 
 @router.delete("/jobs/{job_id}")
-async def cancel_job(job_id: str, request: Request):
-    _job_or_404(job_id, request)
+async def cancel_job(job_id: str):
+    _job_or_404(job_id)
     media.jobs.cancel(job_id)
     return {"ok": True}

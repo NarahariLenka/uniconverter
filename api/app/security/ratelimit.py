@@ -15,18 +15,33 @@ from fastapi import HTTPException, Request
 from ..config import settings
 
 
+def _valid_ip(value: str) -> str | None:
+    value = value.strip()
+    try:
+        ipaddress.ip_address(value)
+        return value
+    except ValueError:
+        return None
+
+
 def client_ip(request: Request) -> str:
+    """The real client IP.
+
+    Behind a trusted edge (Render/Cloudflare, Fly, Nginx…) the edge sets a
+    dedicated header that clients cannot forge past it; those are preferred.
+    `X-Forwarded-For` is the fallback (right-most entry = added by our proxy).
+    Headers are only trusted when TRUST_PROXY_HEADERS=true.
+    """
     if settings.trust_proxy:
-        fwd = request.headers.get("x-forwarded-for", "")
-        # The right-most entry was added by our trusted proxy.
-        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        for header in settings.client_ip_headers:
+            ip = _valid_ip(request.headers.get(header, ""))
+            if ip:
+                return ip
+        parts = [p for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
         if parts:
-            candidate = parts[-1]
-            try:
-                ipaddress.ip_address(candidate)
-                return candidate
-            except ValueError:
-                pass
+            ip = _valid_ip(parts[-1])
+            if ip:
+                return ip
     return request.client.host if request.client else "unknown"
 
 
