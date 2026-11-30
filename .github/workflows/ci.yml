@@ -29,7 +29,7 @@ jobs:
       - run: npm run build
       - name: Generate fixtures
         run: |
-          pip install pillow openpyxl python-docx imageio-ffmpeg
+          pip install pillow openpyxl python-docx python-pptx imageio-ffmpeg
           python e2e/fixtures/make_fixtures.py
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

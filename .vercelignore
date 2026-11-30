@@ -1,0 +1,12 @@
+api
+.github
+**/node_modules
+web/.next
+web/test-results
+web/playwright-report
+web/e2e/fixtures/files
+web/public/vendor
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__

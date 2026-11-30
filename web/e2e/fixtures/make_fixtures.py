@@ -1,7 +1,7 @@
 """Generates realistic test fixtures for the end-to-end suite.
 
 Run: python e2e/fixtures/make_fixtures.py
-Requires: Pillow, openpyxl, python-docx, imageio-ffmpeg (dev-only).
+Requires: Pillow, openpyxl, python-docx, python-pptx, imageio-ffmpeg (dev-only).
 """
 from __future__ import annotations
 
@@ -69,6 +69,15 @@ def make_office() -> None:
     table.cell(1, 0).text = "Users"
     table.cell(1, 1).text = "4200"
     document.save(OUT / "report.docx")
+
+    from pptx import Presentation
+
+    deck = Presentation()
+    for title, body in (("UniConvert deck", "Slide one body text"), ("Second slide", "Quarterly numbers up 12%")):
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide.shapes.title.text = title
+        slide.placeholders[1].text = body
+    deck.save(OUT / "deck.pptx")
 
     (OUT / "data.csv").write_text("name;age;city\nAda;36;London\nLinus;54;Portland\n", encoding="utf-8")
     (OUT / "notes.txt").write_text(

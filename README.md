@@ -130,7 +130,7 @@ cd web
 npm run lint && npm run typecheck
 npm test                                   # unit tests (Vitest)
 npm run build
-python e2e/fixtures/make_fixtures.py       # once: generates test files (needs Pillow, openpyxl, python-docx, imageio-ffmpeg)
+python e2e/fixtures/make_fixtures.py       # once: generates test files (needs Pillow, openpyxl, python-docx, python-pptx, imageio-ffmpeg)
 npx playwright install chromium            # once
 npm run test:e2e                           # desktop + mobile browser tests
 E2E_FULLSTACK=1 npm run test:e2e           # + full-stack tests (API on :8000, site built with NEXT_PUBLIC_API_URL)
