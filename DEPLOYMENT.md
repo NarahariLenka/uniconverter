@@ -51,6 +51,11 @@ Free plan reality: **0.1 CPU, 512 MB RAM**, sleeps after 15 min idle and takes a
 ### Why not Hugging Face Spaces?
 As of late 2026, Hugging Face requires a paid PRO subscription to host Docker (and Gradio) Spaces on free CPU; only static Spaces are free. The API still runs there unchanged if you have PRO (`app_port: 7860`).
 
+### Automatic deploys from GitHub
+
+* **API (Render):** CI deploys the API only after **all** tests pass (job `deploy-api` in `.github/workflows/ci.yml`). Setup once: Render dashboard → service → *Settings → Deploy Hook* → copy the URL → GitHub repo → *Settings → Secrets and variables → Actions → New repository secret* named `RENDER_DEPLOY_HOOK_URL`. The URL is a secret (anyone with it can trigger deploys); it is never printed in logs. If Render was connected through its GitHub app instead, its own auto-deploy also works.
+* **Website (Vercel):** install the Vercel GitHub app on the repository owner (`https://github.com/apps/vercel/installations/new`), then `vercel git connect` (or Project → Settings → Git). The project's Root Directory is `web`. Every push to `main` deploys production; pull requests get preview URLs.
+
 ## 3. Self-hosting (any VPS or home server)
 
 ```bash
