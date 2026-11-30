@@ -4,7 +4,7 @@ import type { BatchConfig, Opts } from "../framework/types";
 import { ToolError } from "@/lib/pdf/client";
 import { terminateFFmpeg, probeDuration } from "@/lib/media/ffmpeg";
 import { Callout } from "@/components/ui/misc";
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { AUDIO_CODEC, ffJob } from "../media/common";
 import { TrimTool } from "../media/trim-tool";
 
@@ -120,7 +120,7 @@ const configs: Record<string, BatchConfig> = {
           "-movflags", "+faststart",
         ],
       });
-      if (out.blob.size >= file.size) return [{ name: file.name, blob: file, note: "Compression would not reduce size — original kept" }];
+      if (out.blob.size >= file.size) return [{ name: file.name, blob: file, note: "Compression would not reduce the size, original kept" }];
       return [out];
     },
   },
@@ -146,7 +146,7 @@ const configs: Record<string, BatchConfig> = {
           return [{ ...out, note: "Remuxed without re-encoding" }];
         } catch (e) {
           if (ctx.signal.aborted) throw e;
-          ctx.progress(null, "Codecs not compatible — re-encoding…");
+          ctx.progress(null, "Codecs not compatible, re-encoding…");
         }
       }
       const args =

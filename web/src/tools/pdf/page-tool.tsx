@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { RotateCw, RotateCcw, Trash2, Undo2, Check, AlertCircle, RefreshCcw } from "lucide-react";
+import { RotateCw, RotateCcw, Trash2, Undo2, Check, AlertCircle, RefreshCcw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
@@ -164,7 +164,7 @@ export function PageTool({ slug, mode }: { slug: string; mode: Mode }) {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-16 z-20 -mx-4 border-y border-line bg-bg/85 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-4">
+      <div className="sticky top-16 z-20 -mx-4 border-y border-line bg-bg/85 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-md sm:border sm:px-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-ink">{file.name}</p>
@@ -220,7 +220,7 @@ export function PageTool({ slug, mode }: { slug: string; mode: Mode }) {
       </div>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-2xl border border-danger/25 bg-danger/[0.06] p-3 text-sm text-ink-2">
+        <div role="alert" className="flex items-center gap-2 rounded-md border border-danger/45 bg-surface p-3 text-sm text-ink-2">
           <AlertCircle className="size-4 text-danger" aria-hidden="true" /> {error}
         </div>
       )}
@@ -302,9 +302,9 @@ function PageCard({
           }
         }}
         className={cn(
-          "group relative cursor-pointer select-none rounded-2xl border-2 bg-surface p-2 transition-[border-color,box-shadow,opacity]",
+          "group relative cursor-pointer select-none rounded-md border-2 bg-surface p-2 transition-[border-color,opacity]",
           sortable && "cursor-grab touch-none active:cursor-grabbing",
-          isDragging ? "border-brand shadow-lift" : highlight ? "border-brand" : marked ? "border-danger/60" : "border-transparent hover:border-line-strong",
+          isDragging ? "border-brand" : highlight ? "border-brand" : marked ? "border-danger/60" : "border-transparent hover:border-line-strong",
           marked && "opacity-50",
         )}
       >
@@ -315,13 +315,13 @@ function PageCard({
         </div>
         <span className="mt-2 block text-center text-[12px] font-medium text-ink-2 tabular-nums">{page.index + 1}</span>
         {(highlight || (mode === "delete" && selected)) && (
-          <span className={cn("absolute right-3 top-3 flex size-6 items-center justify-center rounded-full text-white shadow", mode === "delete" ? "bg-danger" : "bg-brand")}>
+          <span className={cn("absolute right-3 top-3 flex size-6 items-center justify-center rounded-sm text-bg", mode === "delete" ? "bg-danger" : "bg-ink")}>
             {mode === "delete" ? <Trash2 className="size-3.5" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
           </span>
         )}
       </div>
       {mode === "organize" && (
-        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-soft">
+        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 gap-1 rounded-md border border-line bg-surface/95 p-1">
           <button type="button" onClick={() => onRotate(-90)} className="rounded-md p-1.5 text-ink-2 hover:bg-surface-2" aria-label={`Rotate page ${page.index + 1} left`}>
             <RotateCcw className="size-3.5" />
           </button>

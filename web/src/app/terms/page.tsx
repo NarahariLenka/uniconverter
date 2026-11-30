@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <Prose title="Terms of Use" updated="30 November 2026">
+    <Prose title="Terms of Use" updated="1 December 2026">
       <p>By using UniConvert you agree to these terms. They are written to be read.</p>
 
       <h2>1. The service</h2>
@@ -25,7 +25,7 @@ export default function TermsPage() {
         <li>Do not use the service to infringe copyright, violate privacy, or break any law.</li>
       </ul>
 
-      <h2>3. Media downloader — acceptable use</h2>
+      <h2>3. Media downloader: acceptable use</h2>
       <ul>
         <li>Only download media that you own, that is licensed for reuse (for example Creative Commons or public domain), or that you have the rights holder&apos;s permission to download.</li>
         <li>You are responsible for complying with the terms of the platform hosting the content and with the copyright law of your country.</li>

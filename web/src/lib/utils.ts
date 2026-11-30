@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatBytes(bytes: number, decimals = 1): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (!Number.isFinite(bytes) || bytes < 0) return "–";
   if (bytes === 0) return "0 B";
   const k = 1024;
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -16,7 +16,7 @@ export function formatBytes(bytes: number, decimals = 1): string {
 }
 
 export function formatDuration(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "—";
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "–";
   const s = Math.floor(totalSeconds % 60);
   const m = Math.floor((totalSeconds / 60) % 60);
   const h = Math.floor(totalSeconds / 3600);

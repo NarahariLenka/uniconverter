@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { AlertCircle, RefreshCcw } from "lucide-react";
+import { AlertCircle, RefreshCcw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/toaster";
 import { pdfOp, toBlob } from "@/lib/pdf/client";
@@ -78,7 +78,7 @@ export function MetadataTool({ slug }: { slug: string }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="h-fit space-y-3 rounded-3xl border border-line bg-surface p-5 shadow-soft">
+        <div className="h-fit space-y-3 rounded-lg border border-line bg-surface p-5">
           <FileThumb file={file} className="size-24" />
           <p className="break-all text-sm font-medium text-ink">{file.name}</p>
           <p className="text-[12.5px] text-muted">
@@ -97,7 +97,7 @@ export function MetadataTool({ slug }: { slug: string }) {
           </Button>
         </div>
         <form
-          className="space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-soft"
+          className="space-y-4 rounded-lg border border-line bg-surface p-5"
           onSubmit={(e) => {
             e.preventDefault();
             save();
@@ -116,7 +116,7 @@ export function MetadataTool({ slug }: { slug: string }) {
                     setMeta({ ...meta, [f.key]: e.target.value });
                     setOutput(null);
                   }}
-                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-line-strong"
+                  className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-line-strong"
                 />
               </label>
             ))}

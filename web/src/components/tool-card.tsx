@@ -1,46 +1,33 @@
 "use client";
 import Link from "next/link";
-import { Star, Cloud, MonitorSmartphone } from "lucide-react";
+import { Star } from "@/components/icons";
 import type { Tool } from "@/lib/tools/registry";
-import { ToolIcon } from "@/components/tool-icon";
 import { toggleFavourite } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-export function ToolCard({ tool, favourite }: { tool: Tool; favourite: boolean }) {
+/** One entry in the tool directory. The whole item is clickable; the star is a separate control. */
+export function ToolCard({ tool, favourite, headingLevel = 3 }: { tool: Tool; favourite: boolean; headingLevel?: 2 | 3 | 4 }) {
+  const Heading = `h${headingLevel}` as "h3";
   return (
-    <div className="group relative flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-soft transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift">
-      <div className="flex items-start justify-between gap-3">
-        <ToolIcon name={tool.icon} category={tool.category} />
-        <button
-          type="button"
-          onClick={() => toggleFavourite(tool.slug)}
-          className={cn(
-            "relative z-10 -mr-1.5 -mt-1.5 rounded-lg p-1.5 transition-[color,opacity] hover:bg-surface-2",
-            favourite ? "text-amber-500" : "text-muted opacity-60 group-hover:opacity-100 focus-visible:opacity-100",
-          )}
-          aria-pressed={favourite}
-          aria-label={favourite ? `Remove ${tool.name} from favourites` : `Add ${tool.name} to favourites`}
-        >
-          <Star className={cn("size-4", favourite && "fill-current")} />
-        </button>
+    <div className="relative flex h-full items-start gap-2 rounded-md border border-line bg-surface px-3.5 py-3 transition-colors hover:border-line-strong">
+      <div className="min-w-0 flex-1">
+        <Heading className="text-[15px] font-medium leading-snug text-ink">
+          <Link href={`/tools/${tool.slug}`} className="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[var(--ring)]">
+            {tool.name}
+          </Link>
+        </Heading>
+        <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{tool.short}</p>
+        {tool.runtime === "server" && <p className="mt-1.5 text-xs text-muted">Processed on our server</p>}
       </div>
-      <h3 className="mt-4 text-[15px] font-semibold tracking-tight text-ink">
-        <Link href={`/tools/${tool.slug}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
-          {tool.name}
-        </Link>
-      </h3>
-      <p className="mt-1 flex-1 text-[13.5px] leading-relaxed text-muted">{tool.short}</p>
-      <p className="mt-4 flex items-center gap-1.5 text-[11.5px] font-medium text-muted">
-        {tool.runtime === "browser" ? (
-          <>
-            <MonitorSmartphone className="size-3.5" aria-hidden="true" /> Runs in your browser
-          </>
-        ) : (
-          <>
-            <Cloud className="size-3.5" aria-hidden="true" /> Secure server processing
-          </>
-        )}
-      </p>
+      <button
+        type="button"
+        onClick={() => toggleFavourite(tool.slug)}
+        className={cn("relative z-10 -mr-1.5 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded transition-colors hover:bg-surface-2", favourite ? "text-brand" : "text-muted hover:text-ink")}
+        aria-pressed={favourite}
+        aria-label={favourite ? `Remove ${tool.name} from favourites` : `Add ${tool.name} to favourites`}
+      >
+        <Star className={cn("size-4", favourite && "fill-current")} />
+      </button>
     </div>
   );
 }

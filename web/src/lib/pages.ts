@@ -35,7 +35,7 @@ export function parsePageRanges(input: string, pageCount: number): PageRange[] {
       start = end = resolve(part, NaN);
     }
     if (start < 1 || end < 1 || start > pageCount || end > pageCount) {
-      throw new PageRangeError(`Page ${Math.max(start, end)} is out of range — this document has ${pageCount} page${pageCount === 1 ? "" : "s"}.`);
+      throw new PageRangeError(`Page ${Math.max(start, end)} is out of range. This document has ${pageCount} page${pageCount === 1 ? "" : "s"}.`);
     }
     if (start > end) throw new PageRangeError(`Range "${rawPart.trim()}" goes backwards.`);
     ranges.push({ start, end });

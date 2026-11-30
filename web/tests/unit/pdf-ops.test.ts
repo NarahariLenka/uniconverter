@@ -42,7 +42,7 @@ describe("page operations", () => {
   });
   it("deletes pages but refuses to delete all", async () => {
     expect(await pageCount(await ops.deletePages(five, [1, 2]))).toBe(3);
-    await expect(ops.deletePages(three, [0, 1, 2])).rejects.toThrow(/at least one page/);
+    await expect(ops.deletePages(three, [0, 1, 2])).rejects.toThrow(/at least one page/i);
   });
   it("rejects out-of-range indices", async () => {
     await expect(ops.extractPages(three, [7])).rejects.toThrow(/does not exist/);

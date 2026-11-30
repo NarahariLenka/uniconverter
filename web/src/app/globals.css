@@ -2,46 +2,45 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------------------------------------------------------------- tokens */
+/*
+ * Design tokens. One restrained accent (rust, from the logo) used only for
+ * primary actions, links and focus. Every text/background pair is >= 5.3:1.
+ */
 :root {
-  --bg: #fbfaf8;
-  --surface: #ffffff;
-  --surface-2: #f4f2ee;
-  --ink: #0e1014;
-  --ink-2: #2a2e37;
-  --muted: #5d6371;
-  --line: #e7e4de;
-  --line-strong: #d6d2ca;
-  --brand: #c93a1d; /* 5.1:1 with white text (WCAG AA) */
+  --bg: #f6f5f2;
+  --surface: #fbfaf8;
+  --surface-2: #eeece7;
+  --ink: #1d1e21;
+  --ink-2: #3b3d42;
+  --muted: #5d6067;
+  --line: #dcd9d2;
+  --line-strong: #c4c0b7;
+  --brand: #a33f1d;
   --brand-ink: #ffffff;
-  --brand-soft: #fde9e4;
-  --ring: #c93a1d;
-  --success: #0f7a4b;
-  --danger: #c8302b;
-  --warning: #a86206;
-  --shadow: 0 1px 2px rgb(16 18 24 / 0.04), 0 4px 16px -4px rgb(16 18 24 / 0.08);
-  --shadow-lg: 0 2px 4px rgb(16 18 24 / 0.04), 0 24px 48px -12px rgb(16 18 24 / 0.18);
+  --brand-soft: #f3e6e0;
+  --ring: #a33f1d;
+  --success: #1d6b45;
+  --danger: #b3261e;
+  --warning: #8a5300;
   color-scheme: light;
 }
 
 .dark {
-  --bg: #0b0c0f;
-  --surface: #121418;
-  --surface-2: #181b21;
-  --ink: #f3f3f4;
-  --ink-2: #d5d7dc;
-  --muted: #9ba1ad;
-  --line: #23262e;
-  --line-strong: #323640;
-  --brand: #ff6a47;
-  --brand-ink: #160704;
-  --brand-soft: #2a1510;
-  --ring: #ff6a47;
-  --success: #3ccf8e;
-  --danger: #ff6b66;
-  --warning: #f2b84b;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -4px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --bg: #161719;
+  --surface: #1c1d20;
+  --surface-2: #24262a;
+  --ink: #f2f2f3;
+  --ink-2: #d3d5d9;
+  --muted: #a0a3aa;
+  --line: #2d2f34;
+  --line-strong: #3d4046;
+  --brand: #e2876a;
+  --brand-ink: #1a0e09;
+  --brand-soft: #2b1d18;
+  --ring: #e2876a;
+  --success: #5cc591;
+  --danger: #f2837b;
+  --warning: #e3b062;
   color-scheme: dark;
 }
 
@@ -60,24 +59,12 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
-  --shadow-soft: var(--shadow);
-  --shadow-lift: var(--shadow-lg);
-  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
-  --animate-marquee: marquee 45s linear infinite;
+  /* System fonts: no downloads, native rendering on every platform. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.8s linear infinite;
 
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes marquee {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-  }
   @keyframes indeterminate {
     from { left: -35%; }
     to { left: 100%; }
@@ -88,53 +75,43 @@
   }
 }
 
-/* ------------------------------------------------------------------ base */
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    text-rendering: optimizeLegibility;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 4.5rem;
   }
   body {
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv11";
+    font-size: 15px;
+    line-height: 1.55;
   }
   ::selection {
-    background: color-mix(in oklab, var(--brand) 25%, transparent);
+    background: color-mix(in oklab, var(--brand) 22%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-radius: 6px;
   }
-  input[type="range"] {
+  input[type="range"],
+  input[type="checkbox"],
+  input[type="radio"] {
     accent-color: var(--brand);
   }
-  input[type="checkbox"] {
-    accent-color: var(--brand);
+  a {
+    text-underline-offset: 2px;
   }
 }
 
 @layer components {
-  .glass {
-    background: color-mix(in oklab, var(--surface) 72%, transparent);
-    backdrop-filter: saturate(160%) blur(14px);
-    -webkit-backdrop-filter: saturate(160%) blur(14px);
-  }
+  /* Understated loading placeholder (no colour, slow shimmer). */
   .skeleton {
-    background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in oklab, var(--surface-2) 60%, var(--line)) 37%, var(--surface-2) 63%);
+    background: linear-gradient(90deg, var(--surface-2) 30%, color-mix(in oklab, var(--surface-2) 70%, var(--line)) 50%, var(--surface-2) 70%);
     background-size: 400% 100%;
     animation: var(--animate-shimmer);
   }
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, color-mix(in oklab, var(--line) 70%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklab, var(--line) 70%, transparent) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
-  }
+  /* Neutral checkerboard behind images, to reveal transparency. */
   .checker {
     background-image: conic-gradient(var(--surface-2) 25%, var(--surface) 0 50%, var(--surface-2) 0 75%, var(--surface) 0);
     background-size: 16px 16px;

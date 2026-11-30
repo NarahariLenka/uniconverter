@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Info, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type Tone = "success" | "error" | "info";
@@ -42,7 +42,7 @@ function ToastItem({ t }: { t: Toast }) {
   return (
     <div
       role={t.tone === "error" ? "alert" : "status"}
-      className="glass pointer-events-auto flex w-full max-w-sm animate-fade-up items-start gap-3 rounded-2xl border border-line p-4 shadow-lift"
+      className="bg-surface pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md border border-line-strong p-4"
     >
       <Icon className={cn("mt-0.5 size-5 shrink-0", t.tone === "success" ? "text-success" : t.tone === "error" ? "text-danger" : "text-ink-2")} aria-hidden="true" />
       <div className="min-w-0 flex-1">

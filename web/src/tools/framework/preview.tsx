@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Music, Film, FileImage, X, FileWarning } from "lucide-react";
+import { FileText, Music, Film, FileImage, X, FileWarning } from "@/components/icons";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { openPdf, renderThumbnail } from "@/lib/pdf/render";
 import { sniffFile } from "@/lib/files";
@@ -60,7 +60,7 @@ export function FileThumb({ file, className }: { file: Blob; className?: string 
     };
   }, [file]);
 
-  const box = cn("relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-2", className);
+  const box = cn("relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2", className);
   if (thumb.state === "loading") return <Skeleton className={cn("size-14 shrink-0", className)} />;
   if (thumb.state === "image")
     return (
@@ -139,7 +139,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       }}
       aria-label={title}
       className={cn(
-        "m-auto max-h-[90dvh] w-[calc(100vw-24px)] overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-black/40 backdrop:backdrop-blur-[2px]",
+        "m-auto max-h-[90dvh] w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/40",
         wide ? "max-w-5xl" : "max-w-2xl",
       )}
     >
@@ -208,10 +208,10 @@ export function BlobPreview({ blob, name }: { blob: Blob; name: string }) {
     );
   if (["png", "jpeg", "gif", "webp", "bmp", "avif"].includes(kind))
     // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-    return <img src={url} alt={name} className="checker mx-auto max-h-[70dvh] rounded-xl object-contain" />;
+    return <img src={url} alt={name} className="checker mx-auto max-h-[70dvh] rounded-md object-contain" />;
   if (["mp3", "wav", "ogg", "flac", "aac"].includes(kind) || blob.type.startsWith("audio")) return <audio src={url} controls className="w-full" />;
-  if (["mp4", "webm"].includes(kind)) return <video src={url} controls className="mx-auto max-h-[70dvh] rounded-xl bg-black" />;
-  if (kind === "text") return <pre className="max-h-[65dvh] overflow-auto whitespace-pre-wrap rounded-xl bg-surface-2 p-4 font-mono text-[12.5px] text-ink-2">{text}</pre>;
+  if (["mp4", "webm"].includes(kind)) return <video src={url} controls className="mx-auto max-h-[70dvh] rounded-md bg-black" />;
+  if (kind === "text") return <pre className="max-h-[65dvh] overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-4 font-mono text-[12.5px] text-ink-2">{text}</pre>;
   return <p className="text-sm text-muted">No preview is available for this file type, but you can download it.</p>;
 }
 
@@ -223,7 +223,7 @@ export function CompareSlider({ before, after }: { before: Blob; after: Blob }) 
   if (!a || !b) return <Skeleton className="h-64 w-full" />;
   return (
     <div className="space-y-3">
-      <div className="checker relative mx-auto w-fit max-w-full select-none overflow-hidden rounded-xl">
+      <div className="checker relative mx-auto w-fit max-w-full select-none overflow-hidden rounded-md">
         {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
         <img src={b} alt="After" className="block max-h-[62dvh] max-w-full" draggable={false} />
         <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>

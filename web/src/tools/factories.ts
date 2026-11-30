@@ -58,7 +58,7 @@ export const pdfToImagesConfig = (format: "jpeg" | "png" | "choose"): BatchConfi
       : []),
     { key: "dpi", label: "Resolution", type: "segmented", default: "150", options: [{ value: "72", label: "72 DPI" }, { value: "150", label: "150 DPI" }, { value: "300", label: "300 DPI" }], help: "150 DPI suits screens; 300 DPI suits printing." },
     { key: "quality", label: "JPG quality", type: "range", min: 50, max: 100, default: 88, format: (v) => `${v}%`, showIf: (o) => (format === "choose" ? o.format === "jpeg" : format === "jpeg") },
-    { key: "pages", label: "Pages (optional)", type: "text", default: "", placeholder: "All pages — or e.g. 1-3, 8", maxLength: 200 },
+    { key: "pages", label: "Pages (optional)", type: "text", default: "", placeholder: "All pages, or e.g. 1-3, 8", maxLength: 200 },
   ],
   each: (file, o, ctx) =>
     pdfToImages(file, { format: (format === "choose" ? o.format : format) as "jpeg" | "png", dpi: Number(o.dpi), quality: Number(o.quality ?? 90) / 100, pages: String(o.pages) }, ctx),

@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Scissors, RefreshCcw, AlertCircle, Square, Info } from "lucide-react";
+import { Scissors, RefreshCcw, AlertCircle, Square, Info } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Progress, Callout } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
@@ -90,7 +90,7 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
         <Dropzone
           accept={kind === "video" ? ["mp4", "webm", "avi", "ogg"] : ["mp3", "wav", "ogg", "flac", "aac", "mp4", "webm"]}
           acceptAttr={kind === "video" ? "video/*,.mkv,.mov" : "audio/*,.m4a,.aac,.flac,.ogg,.opus"}
-          acceptLabel={kind === "video" ? "One video — MP4, MOV, WebM, MKV" : "One audio file — MP3, WAV, AAC, M4A, OGG, FLAC"}
+          acceptLabel={kind === "video" ? "One video: MP4, MOV, WebM or MKV" : "One audio file: MP3, WAV, AAC, M4A, OGG or FLAC"}
           multiple={false}
           maxSizeMB={700}
           maxFiles={1}
@@ -106,14 +106,14 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
   return (
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-soft">
+        <div className="space-y-4 rounded-lg border border-line bg-surface p-4">
           {url && (
             <MediaTag
               ref={media}
               src={url}
               controls
               preload="metadata"
-              className={cn("w-full rounded-2xl", kind === "video" && "max-h-[55dvh] bg-black")}
+              className={cn("w-full rounded-md", kind === "video" && "max-h-[55dvh] bg-black")}
               onLoadedMetadata={(e) => {
                 const d = e.currentTarget.duration;
                 if (Number.isFinite(d)) {
@@ -122,13 +122,13 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
                   setEndText(formatDuration(d));
                 } else setError("Your browser cannot preview this file, but you can still type start and end times.");
               }}
-              onError={() => setError("Your browser cannot preview this file format. You can still type start and end times — the engine supports more formats than the player.")}
+              onError={() => setError("Your browser cannot preview this file format. You can still type start and end times; the converter supports more formats than the player.")}
             />
           )}
           {duration > 0 && (
             <div className="space-y-2">
               <div className="relative h-2 rounded-full bg-surface-2" aria-hidden="true">
-                <div className="absolute inset-y-0 rounded-full bg-brand/70" style={{ left: `${pct(start)}%`, width: `${pct(end) - pct(start)}%` }} />
+                <div className="absolute inset-y-0 rounded-full bg-ink-2" style={{ left: `${pct(start)}%`, width: `${pct(end) - pct(start)}%` }} />
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="text-[12px] text-muted">
@@ -144,7 +144,7 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
           )}
         </div>
 
-        <aside className="h-fit space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-soft">
+        <aside className="h-fit space-y-4 rounded-lg border border-line bg-surface p-5">
           <div className="grid grid-cols-2 gap-3">
             {(
               [
@@ -165,7 +165,7 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
                     if (Number.isFinite(v)) commit(v);
                     else setError(`${label} time must look like 1:23 or 83.5`);
                   }}
-                  className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm text-ink outline-none focus:border-line-strong"
+                  className="mt-1 h-10 w-full rounded-md border border-line bg-surface px-3 font-mono text-sm text-ink outline-none focus:border-line-strong"
                   inputMode="decimal"
                 />
                 <button type="button" className="mt-1.5 text-[12px] font-medium text-brand hover:underline disabled:opacity-50" disabled={!duration} onClick={() => media.current && commit(media.current.currentTime)}>
@@ -179,9 +179,9 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
           </p>
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium text-ink-2">Mode</legend>
-            <div className="flex gap-1 rounded-xl border border-line bg-surface-2 p-1">
+            <div className="flex gap-1 rounded-md border border-line bg-surface-2 p-1">
               {(["fast", "precise"] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={cn("flex-1 rounded-lg py-1.5 text-[13px] font-medium", mode === m ? "bg-surface text-ink shadow-soft" : "text-muted")}>
+                <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={cn("flex-1 rounded-lg py-1.5 text-[13px] font-medium", mode === m ? "bg-surface text-ink" : "text-muted")}>
                   {m === "fast" ? "Fast (copy)" : "Precise (re-encode)"}
                 </button>
               ))}

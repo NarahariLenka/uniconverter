@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Link2, Search, Download, Square, ShieldCheck, ShieldAlert, ShieldX, ExternalLink, Clock, User, Music, Film, RotateCcw, ClipboardPaste, AlertCircle } from "lucide-react";
+import { Link2, Search, Download, Square, ShieldCheck, ShieldAlert, ShieldX, ExternalLink, Clock, User, Music, Film, RotateCcw, ClipboardPaste, AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Badge, Progress, Skeleton, Callout } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
@@ -140,7 +140,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
     <div className="space-y-5">
       <ServerStatus engine="ytdlp" />
 
-      <form onSubmit={inspect} className="rounded-3xl border border-line bg-surface p-4 shadow-soft sm:p-5">
+      <form onSubmit={inspect} className="rounded-lg border border-line bg-surface p-4 sm:p-5">
         <label htmlFor="media-url" className="text-[13px] font-medium text-ink-2">
           Video link
         </label>
@@ -162,7 +162,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                 }
               }}
               placeholder="https://vimeo.com/… or a direct .mp4 link"
-              className="h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-28 text-[15px] text-ink outline-none focus:border-line-strong"
+              className="h-12 w-full rounded-md border border-line bg-surface pl-10 pr-28 text-[15px] text-ink outline-none focus:border-line-strong"
               disabled={busy}
               aria-describedby="platform-hint"
             />
@@ -200,14 +200,14 @@ export default function DownloadGroup({ slug }: { slug: string }) {
       </form>
 
       {error && (
-        <div role="alert" className="flex gap-2.5 rounded-2xl border border-danger/25 bg-danger/[0.06] p-4 text-sm text-ink-2">
+        <div role="alert" className="flex gap-2.5 rounded-md border border-danger/45 bg-surface p-4 text-sm text-ink-2">
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {phase === "inspecting" && (
-        <div className="flex gap-4 rounded-3xl border border-line bg-surface p-5">
+        <div className="flex gap-4 rounded-lg border border-line bg-surface p-5">
           <Skeleton className="aspect-video w-48 shrink-0" />
           <div className="flex-1 space-y-3">
             <Skeleton className="h-5 w-3/4" />
@@ -218,9 +218,9 @@ export default function DownloadGroup({ slug }: { slug: string }) {
       )}
 
       {data && phase !== "inspecting" && (
-        <section className="animate-fade-up overflow-hidden rounded-3xl border border-line bg-surface shadow-soft" aria-label="Media details">
+        <section className=" overflow-hidden rounded-lg border border-line bg-surface" aria-label="Media details">
           <div className="flex flex-col gap-5 p-5 sm:flex-row">
-            <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl bg-surface-2 sm:w-64">
+            <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-surface-2 sm:w-64">
               {data.info.thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element -- remote thumbnail from the platform's CDN
                 <img src={data.info.thumbnail} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
@@ -288,7 +288,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                 )}
 
                 {needsAttest && (
-                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/60 p-4 text-[13.5px] text-ink-2">
+                  <label className="flex cursor-pointer items-start gap-3 rounded-md border border-line bg-surface-2/60 p-4 text-[13.5px] text-ink-2">
                     <input type="checkbox" className="mt-0.5 size-4" checked={attest} onChange={(e) => setAttest(e.target.checked)} disabled={busy} />
                     <span>
                       I confirm that I own this content or have the rights holder&apos;s permission to download it, and that downloading it does not violate the platform&apos;s terms or applicable law.
@@ -354,7 +354,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
 
 function ChoiceChip({ checked, onSelect, icon, children }: { checked: boolean; onSelect: () => void; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <label className={cn("flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)]", checked ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:border-line-strong")}>
+    <label className={cn("flex cursor-pointer items-center gap-2 rounded-md border px-3.5 py-2 text-[13px] font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)]", checked ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:border-line-strong")}>
       <input type="radio" name="format" className="sr-only" checked={checked} onChange={onSelect} />
       {icon}
       {children}

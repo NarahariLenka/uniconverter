@@ -55,7 +55,22 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Skip unless the API changed
+        id: changes
+        run: |
+          before="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$before" ] || ! git cat-file -e "$before" 2>/dev/null; then
+            echo "api=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$before" "${{ github.sha }}" -- api/ render.yaml; then
+            echo "api=false" >> "$GITHUB_OUTPUT"; echo "No API changes; Render deploy skipped."
+          else
+            echo "api=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Trigger Render deploy hook
+        if: steps.changes.outputs.api == 'true'
         env:
           # Repository secret (Settings → Secrets and variables → Actions). Never printed.
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}

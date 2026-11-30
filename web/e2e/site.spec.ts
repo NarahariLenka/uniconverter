@@ -4,30 +4,53 @@ test.describe("site shell", () => {
   test("landing page renders key sections and links work", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/UniConvert/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Every file");
-    await expect(page.getByRole("heading", { name: "Popular right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every file, beautifully handled.");
+    await expect(page.getByRole("heading", { name: "Frequently used" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "All tools", level: 2 })).toBeVisible();
     await page.getByRole("link", { name: "Explore all tools" }).click();
     await expect(page).toHaveURL(/\/tools$/);
     await expect(page.getByRole("heading", { level: 1, name: "All tools" })).toBeVisible();
   });
 
-  test("hero search finds and opens a tool with the keyboard", async ({ page }) => {
+  test("headline is one colour, one weight, not italic", async ({ page }) => {
     await page.goto("/");
-    const box = page.getByRole("combobox", { name: "Search for a tool" });
-    await box.fill("pdf to word");
-    await expect(page.getByRole("option").first()).toContainText("PDF to Word");
-    await box.press("Enter");
-    await expect(page).toHaveURL(/\/tools\/pdf-to-word$/);
+    const h1 = page.getByRole("heading", { level: 1 });
+    expect(await h1.locator("*").count()).toBe(0); // no separately styled words
+    const style = await h1.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { fontStyle: cs.fontStyle, family: cs.fontFamily };
+    });
+    expect(style.fontStyle).toBe("normal");
+    expect(style.family).not.toMatch(/Instrument|Geist|Inter|Space Grotesk/);
   });
 
-  test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
+  test("only one search control on the homepage", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await expect(page.locator('main input[type="search"], main input[type="text"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Search tools/ })).toHaveCount(1);
+  });
+
+  test("global search opens with Ctrl+K and from the header, and returns tools only", async ({ page }) => {
     await page.goto("/");
     await page.keyboard.press("Control+k");
-    const input = page.getByPlaceholder(/Search 45\+ tools/);
+    const input = page.getByPlaceholder(/Search \d+ tools/);
     await expect(input).toBeVisible();
+    for (const term of ["privacy", "terms", "theme", "dark mode", "home"]) {
+      await input.fill(term);
+      await expect(page.getByText(/No tool matches/)).toBeVisible();
+    }
+    await input.fill("");
+    await expect(page.getByText(/Navigation/i)).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /Privacy policy|Terms of use|Switch to/ })).toHaveCount(0);
     await input.fill("heic");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/tools\/heic-to-jpg$/);
+    await page.getByRole("button", { name: /Search tools/ }).first().click();
+    await page.getByPlaceholder(/Search \d+ tools/).fill("merge");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/tools\/merge-pdf$/);
   });
 
   test("theme toggle switches to dark and persists", async ({ page }) => {
@@ -43,16 +66,20 @@ test.describe("site shell", () => {
     await expect(html).toHaveClass(/dark/);
   });
 
-  test("favourites and filters work and persist locally", async ({ page }) => {
+  test("favourites and category filters work and persist locally", async ({ page }) => {
     await page.goto("/tools");
+    await page.getByRole("button", { name: "Favourites", exact: false }).first().click();
+    await expect(page.getByText("No favourites yet")).toBeVisible();
+    await page.getByRole("button", { name: /^All/ }).click();
     await page.getByRole("button", { name: "Add Merge PDF to favourites" }).click();
-    await page.getByRole("button", { name: /Favourites/ }).click();
+    await page.getByRole("button", { name: /^Favourites/ }).click();
     await expect(page.getByRole("main").getByRole("link", { name: "Merge PDF", exact: true })).toBeVisible();
     await page.reload();
-    await page.getByRole("button", { name: /Favourites/ }).click();
+    await page.getByRole("button", { name: /^Favourites/ }).click();
     await expect(page.getByRole("main").getByRole("link", { name: "Merge PDF", exact: true })).toBeVisible();
-    await page.getByLabel("Filter tools").fill("zzzz-no-match");
-    await expect(page.getByText("No tools match")).toBeVisible();
+    await page.getByRole("button", { name: /^Images/ }).click();
+    await expect(page.getByRole("main").getByRole("link", { name: "Crop Image", exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Merge PDF", exact: true })).toHaveCount(0);
   });
 
   test("category, legal and 404 pages", async ({ page }) => {

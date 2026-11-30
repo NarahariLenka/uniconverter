@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { UploadCloud, ShieldCheck, Cloud } from "lucide-react";
+import { UploadCloud } from "@/components/icons";
 import { sniffFile, type FileKind, MB } from "@/lib/files";
 import { toast } from "@/components/toaster";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,7 @@ export async function validateFiles(
   const ok: File[] = [];
   const errors: string[] = [];
   const room = o.multiple ? o.maxFiles - o.existing : 1;
-  if (files.length > room) errors.push(o.multiple ? `You can add up to ${o.maxFiles} files — ${files.length - Math.max(room, 0)} were skipped.` : "This tool works on one file at a time; only the first file was used.");
+  if (files.length > room) errors.push(o.multiple ? `You can add up to ${o.maxFiles} files; ${files.length - Math.max(room, 0)} were skipped.` : "This tool works on one file at a time; only the first file was used.");
   for (const f of files.slice(0, Math.max(room, 0))) {
     if (f.size === 0) {
       errors.push(`“${f.name}” is empty.`);
@@ -102,9 +102,9 @@ export function Dropzone(p: DropzoneProps) {
         handle(e.dataTransfer.files);
       }}
       className={cn(
-        "relative rounded-3xl border-2 border-dashed text-center transition-[border-color,background-color] duration-200",
-        over ? "border-brand bg-brand-soft/60" : "border-line-strong bg-surface hover:border-ink/30",
-        p.compact ? "px-4 py-5" : "px-6 py-12 sm:py-16",
+        "relative rounded-lg border border-dashed text-center transition-colors duration-150",
+        over ? "border-ink bg-surface-2" : "border-line-strong bg-surface",
+        p.compact ? "px-4 py-4" : "px-5 py-10 sm:py-12",
         p.disabled && "pointer-events-none opacity-60",
       )}
     >
@@ -122,36 +122,27 @@ export function Dropzone(p: DropzoneProps) {
         }}
       />
       {p.compact ? (
-        <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink" disabled={busy}>
-          <UploadCloud className="size-4" aria-hidden="true" /> Add more files <span className="text-muted">or drop them here</span>
+        <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink" disabled={busy}>
+          <UploadCloud className="size-4" /> <span className="font-medium underline">Add more files</span> <span className="text-muted">or drop them here</span>
         </button>
       ) : (
         <>
-          <span className={cn("mx-auto flex size-14 items-center justify-center rounded-2xl bg-surface-2 text-ink-2 transition-transform duration-300", over && "-translate-y-1 scale-105 text-brand")}>
-            <UploadCloud className="size-7" strokeWidth={1.6} aria-hidden="true" />
-          </span>
-          <p className="mt-5 text-lg font-semibold tracking-tight text-ink">{over ? "Release to add" : p.multiple ? "Drop files here" : "Drop a file here"}</p>
-          <p className="mt-1 text-sm text-muted">
-            or{" "}
-            <button type="button" onClick={() => input.current?.click()} className="font-medium text-brand underline-offset-2 hover:underline" disabled={busy}>
-              browse your device
-            </button>{" "}
-            · paste with Ctrl+V
+          <UploadCloud className="mx-auto size-6 text-muted" />
+          <p className="mt-3 text-base font-medium text-ink">{over ? "Release to add the files" : p.multiple ? "Drop files here" : "Drop a file here"}</p>
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="mt-3 inline-flex h-10 items-center rounded-md border border-line-strong bg-bg px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
+            disabled={busy}
+          >
+            {p.multiple ? "Choose files" : "Choose a file"}
+          </button>
+          <p className="mt-4 text-[13px] text-muted">
+            {p.acceptLabel}, up to {p.maxSizeMB >= 1024 ? `${p.maxSizeMB / 1024} GB` : `${p.maxSizeMB} MB`}
+            {p.multiple ? " each" : ""}. You can also paste with Ctrl+V.
           </p>
-          <p className="mt-4 text-[12.5px] text-muted">
-            {p.acceptLabel} · up to {p.maxSizeMB >= 1024 ? `${p.maxSizeMB / 1024} GB` : `${p.maxSizeMB} MB`}
-            {p.multiple ? " each" : ""}
-          </p>
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-medium text-ink-2">
-            {p.server ? (
-              <>
-                <Cloud className="size-3.5 text-sky-500" aria-hidden="true" /> Uploaded over HTTPS · deleted right after conversion
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="size-3.5 text-success" aria-hidden="true" /> Processed on your device · never uploaded
-              </>
-            )}
+          <p className="mt-1 text-[13px] text-muted">
+            {p.server ? "Sent to our server over HTTPS and deleted after conversion." : "Processed in your browser. Files are not uploaded."}
           </p>
         </>
       )}

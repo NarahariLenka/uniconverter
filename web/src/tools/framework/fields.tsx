@@ -4,7 +4,7 @@ import type { FieldDef, Opts } from "./types";
 import { cn } from "@/lib/utils";
 
 const inputCls =
-  "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-muted focus:border-line-strong disabled:opacity-60";
+  "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-muted focus:border-line-strong disabled:opacity-60";
 
 export function defaultsOf(fields: FieldDef[] = []): Opts {
   return Object.fromEntries(fields.map((f) => [f.key, f.default]));
@@ -52,13 +52,13 @@ function Field({ f, value, onChange, disabled }: { f: FieldDef; value: Opts; onC
     return (
       <fieldset className={span} disabled={disabled}>
         <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{f.label}</legend>
-        <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface-2 p-1" role="radiogroup" aria-label={f.label}>
+        <div className="flex flex-wrap gap-1 rounded-md border border-line bg-surface-2 p-1" role="radiogroup" aria-label={f.label}>
           {f.options.map((o) => (
             <label
               key={o.value}
               className={cn(
                 "flex-1 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-center text-[13px] font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)]",
-                v === o.value ? "bg-surface text-ink shadow-soft" : "text-muted hover:text-ink",
+                v === o.value ? "bg-surface text-ink" : "text-muted hover:text-ink",
               )}
             >
               <input type="radio" className="sr-only" name={id} value={o.value} checked={v === o.value} onChange={() => set(o.value)} />
@@ -133,7 +133,7 @@ function Field({ f, value, onChange, disabled }: { f: FieldDef; value: Opts; onC
       )}
       {f.type === "color" && (
         <div className="flex items-center gap-2">
-          <input id={id} type="color" className="h-10 w-14 cursor-pointer rounded-xl border border-line bg-surface p-1" value={String(v)} onChange={(e) => set(e.target.value)} disabled={disabled} aria-describedby={describedBy} />
+          <input id={id} type="color" className="h-10 w-14 cursor-pointer rounded-md border border-line bg-surface p-1" value={String(v)} onChange={(e) => set(e.target.value)} disabled={disabled} aria-describedby={describedBy} />
           <span className="font-mono text-[12px] uppercase text-muted">{String(v)}</span>
         </div>
       )}

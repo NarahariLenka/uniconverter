@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { RefreshCcw, Crop as CropIcon, AlertCircle } from "lucide-react";
+import { RefreshCcw, Crop as CropIcon, AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/toaster";
 import { transformImage, imageSize, EXT, type OutputFormat } from "@/lib/image/ops";
@@ -169,7 +169,7 @@ export function CropTool({ slug }: { slug: string }) {
             <AlertCircle className="size-4" aria-hidden="true" /> {error}
           </p>
         )}
-        <Dropzone accept={KIND_GROUPS.image} acceptAttr="image/*,.heic,.heif" acceptLabel="One image — JPG, PNG, WebP, HEIC" multiple={false} maxSizeMB={100} maxFiles={1} existing={0} onFiles={(f) => { setError(null); setFile(f[0]); }} />
+        <Dropzone accept={KIND_GROUPS.image} acceptAttr="image/*,.heic,.heif" acceptLabel="One image: JPG, PNG, WebP or HEIC" multiple={false} maxSizeMB={100} maxFiles={1} existing={0} onFiles={(f) => { setError(null); setFile(f[0]); }} />
       </div>
     );
 
@@ -179,7 +179,7 @@ export function CropTool({ slug }: { slug: string }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="checker flex min-h-64 items-center justify-center rounded-3xl border border-line p-4">
+        <div className="checker flex min-h-64 items-center justify-center rounded-lg border border-line p-4">
           {src && nat && rect ? (
             <div className="relative inline-block max-w-full touch-none select-none" onPointerMove={onPointerMove} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)}>
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
@@ -219,7 +219,7 @@ export function CropTool({ slug }: { slug: string }) {
           )}
         </div>
 
-        <aside className="h-fit space-y-5 rounded-3xl border border-line bg-surface p-5 shadow-soft">
+        <aside className="h-fit space-y-5 rounded-lg border border-line bg-surface p-5">
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-2">Aspect ratio</p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -248,9 +248,9 @@ export function CropTool({ slug }: { slug: string }) {
           )}
           <div>
             <p className="mb-2 text-[13px] font-medium text-ink-2">Format</p>
-            <div className="flex gap-1 rounded-xl border border-line bg-surface-2 p-1">
+            <div className="flex gap-1 rounded-md border border-line bg-surface-2 p-1">
               {(["jpeg", "png", "webp"] as const).map((f) => (
-                <button key={f} type="button" onClick={() => setFormat(f)} aria-pressed={format === f} className={cn("flex-1 rounded-lg py-1.5 text-[13px] font-medium", format === f ? "bg-surface text-ink shadow-soft" : "text-muted")}>
+                <button key={f} type="button" onClick={() => setFormat(f)} aria-pressed={format === f} className={cn("flex-1 rounded-lg py-1.5 text-[13px] font-medium", format === f ? "bg-surface text-ink" : "text-muted")}>
                   {f === "jpeg" ? "JPG" : f.toUpperCase()}
                 </button>
               ))}

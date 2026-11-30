@@ -145,7 +145,7 @@ export async function deletePages(bytes: Bytes, indices: number[]): Promise<Uint
   const count = src.getPageCount();
   assertIndices(indices, count);
   const remove = new Set(indices);
-  if (remove.size >= count) throw new PdfOpError("You cannot delete every page — at least one page must remain.", "bad-input");
+  if (remove.size >= count) throw new PdfOpError("You cannot delete every page. At least one page must remain.", "bad-input");
   const keep = src.getPageIndices().filter((i) => !remove.has(i));
   return organize(
     bytes,

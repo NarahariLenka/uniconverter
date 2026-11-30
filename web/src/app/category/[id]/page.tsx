@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CATEGORIES, TOOLS, type CategoryId } from "@/lib/tools/registry";
-import { ToolGrid } from "@/components/tool-grid";
+import { ToolDirectory } from "@/components/tool-grid";
 
 export const dynamicParams = false;
 
@@ -18,8 +19,8 @@ export async function generateMetadata({ params }: PageProps<"/category/[id]">):
     .map((t) => t.name)
     .join(", ");
   return {
-    title: `${c.name} — Free Online Tools`,
-    description: `${c.blurb} Free tools including ${names}.`,
+    title: `${c.name} tools`,
+    description: `${c.blurb} Includes ${names}.`,
     alternates: { canonical: `/category/${c.id}` },
   };
 }
@@ -28,13 +29,21 @@ export default async function CategoryPage({ params }: PageProps<"/category/[id]
   const { id } = await params;
   const c = CATEGORIES.find((x) => x.id === id);
   if (!c) notFound();
+  const count = TOOLS.filter((t) => t.category === c.id).length;
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
-      <p className={`text-[13px] font-semibold uppercase tracking-[0.14em] ${c.accent}`}>Category</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{c.name}</h1>
-      <p className="mt-3 max-w-2xl text-[15px] text-muted">{c.blurb}</p>
-      <div className="mt-10">
-        <ToolGrid key={c.id} initialCategory={c.id as CategoryId} heading={false} showRecents={false} />
+    <div className="mx-auto max-w-6xl px-4 pb-6 pt-8 sm:px-6 sm:pt-10">
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted">
+        <Link href="/tools" className="hover:text-ink">
+          All tools
+        </Link>{" "}
+        / <span className="text-ink-2">{c.name}</span>
+      </nav>
+      <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink sm:text-3xl">{c.name}</h1>
+      <p className="mt-2 max-w-2xl text-ink-2">
+        {c.blurb} {count} tools.
+      </p>
+      <div className="mt-6">
+        <ToolDirectory key={c.id} initialFilter={c.id as CategoryId} />
       </div>
     </div>
   );

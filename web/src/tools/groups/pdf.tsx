@@ -75,7 +75,7 @@ const configs: Record<string, BatchConfig> = {
         default: "balanced",
         options: [{ value: "high", label: "High" }, { value: "balanced", label: "Balanced" }, { value: "small", label: "Smallest" }],
         showIf: (o) => o.mode === "strong",
-        help: "Strong mode turns pages into images — text stops being selectable.",
+        help: "Strong mode turns pages into images, so text is no longer selectable.",
       },
     ],
     each: async (file, o, ctx) => {
@@ -88,7 +88,7 @@ const configs: Record<string, BatchConfig> = {
         bytes = await pdfOp("optimise", await readBuf(file));
       }
       const name = `${baseName(file.name)}-compressed.pdf`;
-      if (bytes.byteLength >= file.size) return [{ name: file.name, blob: file, note: "Already optimal — original kept" }];
+      if (bytes.byteLength >= file.size) return [{ name: file.name, blob: file, note: "Already optimised, original kept" }];
       return [pdfOutput(bytes, name)];
     },
   },
@@ -132,7 +132,7 @@ const configs: Record<string, BatchConfig> = {
       { key: "fontSize", label: "Font size", type: "number", min: 6, max: 72, default: 11, unit: "pt", half: true },
       { key: "margin", label: "Margin", type: "number", min: 4, max: 200, default: 28, unit: "pt", half: true },
       { key: "color", label: "Colour", type: "color", default: "#333333", half: true },
-      { key: "pages", label: "Only these pages (optional)", type: "text", default: "", placeholder: "All pages — or e.g. 2-", maxLength: 200 },
+      { key: "pages", label: "Only these pages (optional)", type: "text", default: "", placeholder: "All pages, or e.g. 2-", maxLength: 200 },
     ],
     validate: (o) => (!Number.isFinite(o.fontSize) || !Number.isFinite(o.startAt) || !Number.isFinite(o.margin) ? "Fill in all number fields." : null),
     each: async (file, o, ctx) => {

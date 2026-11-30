@@ -77,7 +77,7 @@ const configs: Record<string, BatchConfig> = {
     each: async (file, o, ctx) => {
       ctx.progress(null, "Compressing…");
       const { blob, kept, format } = await compressImage(file, Number(o.quality) / 100, Number(o.maxWidth) > 0 ? Number(o.maxWidth) : undefined);
-      if (kept) return [{ name: file.name, blob, note: "Already optimal — original kept" }];
+      if (kept) return [{ name: file.name, blob, note: "Already optimised, original kept" }];
       const origKind = await sniffFile(file);
       const note = origKind === "png" && format === "webp" ? "Converted to WebP for lossy compression" : undefined;
       return [{ name: `${baseName(file.name)}.${EXT[format]}`, blob, note }];

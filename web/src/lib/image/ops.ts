@@ -47,7 +47,7 @@ export async function decodeImage(file: Blob): Promise<ImageBitmap> {
     bmp = await createImageBitmap(source, { imageOrientation: "from-image" });
   } catch {
     throw new ToolError(
-      kind === "avif" ? "Your browser cannot decode AVIF images." : "This image could not be decoded — it may be corrupted.",
+      kind === "avif" ? "Your browser cannot decode AVIF images." : "This image could not be decoded. It may be corrupted.",
       "invalid",
     );
   }

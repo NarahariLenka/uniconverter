@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, X, Eye, AlertCircle, RotateCcw, Play, Square, CheckCircle2, ArrowUpDown } from "lucide-react";
+import { GripVertical, X, Eye, AlertCircle, RotateCcw, Play, Square, CheckCircle2, ArrowUpDown } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
@@ -13,7 +13,7 @@ import { Dropzone } from "./dropzone";
 import { Fields, defaultsOf } from "./fields";
 import { FileThumb, Modal, BlobPreview } from "./preview";
 import { Results } from "./results";
-import { ServerStatus, useServerReady } from "./server-status";
+import { ServerStatus, useServerReady, useServerUploadLimit } from "./server-status";
 import type { BatchConfig, Opts, Output } from "./types";
 
 interface Item {
@@ -33,6 +33,9 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
   const [preview, setPreview] = useState<Item | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const serverReady = useServerReady(!!c.server);
+  // Server tools follow the server's real limit (free hosting is smaller than the tool's own cap).
+  const serverLimit = useServerUploadLimit(!!c.server);
+  const maxSizeMB = serverLimit ? Math.min(c.maxSizeMB, serverLimit) : c.maxSizeMB;
 
   const maxFiles = c.multiple ? (c.maxFiles ?? 50) : 1;
   const minFiles = c.minFiles ?? 1;
@@ -127,7 +130,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
       setPhase("done");
       setOverall({ ratio: 1, label: "Done" });
       if (collected.length && !failures.length) toast("success", "Done", collected.length === 1 ? "Your file is ready to download." : `${collected.length} files are ready.`);
-      else if (collected.length) toast("error", `${failures.length} file${failures.length > 1 ? "s" : ""} failed`, "The others completed — see details below.");
+      else if (collected.length) toast("error", `${failures.length} file${failures.length > 1 ? "s" : ""} failed`, "The others completed. See the details below.");
       else {
         setPhase("idle");
         setError(failures.length === 1 ? failures[0].split(": ").slice(1).join(": ") : failures.join(" · ") || "Nothing was produced.");
@@ -163,7 +166,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
           acceptAttr={c.acceptAttr}
           acceptLabel={c.acceptLabel ?? ""}
           multiple={c.multiple}
-          maxSizeMB={c.maxSizeMB}
+          maxSizeMB={maxSizeMB}
           maxFiles={maxFiles}
           existing={0}
           onFiles={addFiles}
@@ -213,7 +216,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
                 acceptAttr={c.acceptAttr}
                 acceptLabel={c.acceptLabel ?? ""}
                 multiple
-                maxSizeMB={c.maxSizeMB}
+                maxSizeMB={maxSizeMB}
                 maxFiles={maxFiles}
                 existing={items.length}
                 onFiles={addFiles}
@@ -223,7 +226,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
           </div>
 
           {/* Options + action */}
-          <aside className="h-fit space-y-5 rounded-3xl border border-line bg-surface p-5 shadow-soft lg:sticky lg:top-20">
+          <aside className="h-fit space-y-5 rounded-lg border border-line bg-surface p-5 lg:sticky lg:top-20">
             {c.fields && c.fields.length > 0 && (
               <div>
                 <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wider text-muted">Options</h2>
@@ -231,7 +234,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
               </div>
             )}
             {error && (
-              <div role="alert" className="flex gap-2.5 rounded-2xl border border-danger/25 bg-danger/[0.06] p-3.5 text-[13px] text-ink-2">
+              <div role="alert" className="flex gap-2.5 rounded-md border border-danger/45 bg-surface p-3.5 text-[13px] text-ink-2">
                 <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
                 <span>{error}</span>
               </div>
@@ -290,8 +293,8 @@ function QueueRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex items-center gap-3 rounded-2xl border bg-surface p-2.5 pr-3 shadow-soft",
-        isDragging ? "z-10 border-brand/50 shadow-lift" : "border-line",
+        "flex items-center gap-3 rounded-md border bg-surface p-2.5 pr-3",
+        isDragging ? "z-10 border-brand/50" : "border-line",
         state?.state === "error" && "border-danger/40",
       )}
     >

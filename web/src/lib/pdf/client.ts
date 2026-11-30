@@ -55,7 +55,7 @@ function getWorker(): Worker | null {
     worker.onerror = (ev) => {
       ev.preventDefault?.();
       // A crash (e.g. out of memory) rejects everything in flight.
-      for (const [, p] of pending) p.reject(new ToolError("The PDF engine stopped unexpectedly — the file may be too large for your device's memory."));
+      for (const [, p] of pending) p.reject(new ToolError("The PDF engine stopped unexpectedly. The file may be too large for your device's memory."));
       pending.clear();
       worker?.terminate();
       worker = null;

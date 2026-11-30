@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Download, Eye, FileArchive, CheckCircle2, SplitSquareHorizontal } from "lucide-react";
+import { Download, Eye, FileArchive, CheckCircle2, SplitSquareHorizontal } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { downloadBlob, zipBlobs, dedupeNames } from "@/lib/files";
 import { formatBytes } from "@/lib/utils";
@@ -29,12 +29,10 @@ export function Results({ outputs, inputs, compare, zipName }: { outputs: Output
   };
 
   return (
-    <section aria-labelledby="results-heading" className="animate-fade-up rounded-3xl border border-success/25 bg-surface p-5 shadow-soft sm:p-6">
+    <section aria-labelledby="results-heading" className="rounded-lg border border-line-strong bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-success/10 text-success">
-            <CheckCircle2 className="size-5" aria-hidden="true" />
-          </span>
+        <div className="flex items-start gap-2.5">
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
           <div>
             <h2 id="results-heading" className="font-semibold text-ink">
               {outputs.length === 1 ? "Your file is ready" : `${outputs.length} files are ready`}
@@ -64,7 +62,7 @@ export function Results({ outputs, inputs, compare, zipName }: { outputs: Output
         </div>
       </div>
 
-      <ul className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line">
+      <ul className="mt-4 divide-y divide-line overflow-hidden rounded-md border border-line">
         {outputs.map((o, i) => {
           const src = o.sourceIndex !== undefined ? inputs[o.sourceIndex] : undefined;
           return (

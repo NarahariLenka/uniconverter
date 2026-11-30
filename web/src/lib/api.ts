@@ -84,7 +84,7 @@ export function convertOnServer(
         reject(await readError(xhr.status, text));
       }
     };
-    xhr.onerror = () => reject(new ToolError("Could not reach the conversion server. It may be starting up (free hosting sleeps when idle) — try again in a minute.", "network"));
+    xhr.onerror = () => reject(new ToolError("Could not reach the conversion server. It may be starting up after a period of inactivity. Try again in a minute.", "network"));
     xhr.ontimeout = () => reject(new ToolError("The conversion took too long and was stopped.", "timeout"));
     xhr.onabort = () => reject(new ToolError("Cancelled.", "cancelled"));
     opts.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
@@ -102,7 +102,7 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
-    throw new ToolError("Could not reach the processing server. It may be waking up — try again in a minute.", "network");
+    throw new ToolError("Could not reach the processing server. It may be starting up. Try again in a minute.", "network");
   }
   const text = await res.text();
   if (!res.ok) throw await readError(res.status, text);

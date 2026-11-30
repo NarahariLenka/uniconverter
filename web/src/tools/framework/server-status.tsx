@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Cloud, CloudOff, Loader2, RefreshCw } from "lucide-react";
+import { Cloud, CloudOff, Loader2, RefreshCw } from "@/components/icons";
 import Link from "next/link";
 import { API_URL, getCapabilities, type Capabilities } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,20 @@ export function useServerReady(enabled: boolean): ServerState {
     };
   }, [enabled]);
   return state;
+}
+
+/** The server's current upload limit in MB, once known (null until the health check answers). */
+export function useServerUploadLimit(enabled: boolean): number | null {
+  const [limit, setLimit] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled || !API_URL) return;
+    let alive = true;
+    getCapabilities().then((c) => alive && c && setLimit(c.limits.maxUploadMb));
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return limit;
 }
 
 /** Shows whether the processing server is reachable and which engines it has. */
@@ -52,8 +66,8 @@ export function ServerStatus({ engine }: { engine?: string }) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 text-[13px]",
-        state === "ready" && !engineMissing ? "border-line bg-surface" : "border-warning/30 bg-warning/[0.06]",
+        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-4 py-3 text-[13px]",
+        state === "ready" && !engineMissing ? "border-line bg-surface" : "border-warning/45 bg-surface",
       )}
       role="status"
     >

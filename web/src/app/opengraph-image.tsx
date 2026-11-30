@@ -1,34 +1,29 @@
 import { ImageResponse } from "next/og";
 import { TOOLS } from "@/lib/tools/registry";
 
-export const alt = "UniConvert — One Platform. Every File. Endless Possibilities.";
+export const alt = "UniConvert: file tools for PDFs, documents, images, audio and video";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default function OpengraphImage() {
-  const formats = ["PDF", "DOCX", "XLSX", "JPG", "PNG", "HEIC", "MP4", "MP3", "GIF"];
+  const browser = TOOLS.filter((t) => t.runtime === "browser").length;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#0e1014", color: "#fbfaf8" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <div style={{ width: 64, height: 64, borderRadius: 18, background: "#fbfaf8", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-            <div style={{ width: 28, height: 30, borderLeft: "6px solid #0e1014", borderRight: "6px solid #0e1014", borderBottom: "6px solid #0e1014", borderRadius: "0 0 14px 14px", marginTop: 6 }} />
-            <div style={{ position: "absolute", top: 10, right: 12, width: 12, height: 12, borderRadius: 6, background: "#e8492a" }} />
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 80, background: "#161719", color: "#f2f2f3" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <div style={{ width: 56, height: 56, borderRadius: 12, background: "#f2f2f3", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+            <div style={{ width: 24, height: 26, borderLeft: "5px solid #161719", borderRight: "5px solid #161719", borderBottom: "5px solid #161719", borderRadius: "0 0 12px 12px", marginTop: 4 }} />
+            <div style={{ position: "absolute", top: 9, right: 10, width: 10, height: 10, borderRadius: 5, background: "#e2876a" }} />
           </div>
-          <div style={{ fontSize: 40, fontWeight: 600 }}>UniConvert</div>
+          <div style={{ fontSize: 36, fontWeight: 600 }}>UniConvert</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.05 }}>Every file,</div>
-          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.05, color: "#ff6a47" }}>beautifully handled.</div>
-          <div style={{ fontSize: 30, marginTop: 24, color: "#b9bdc6" }}>{`${TOOLS.length} free tools for PDFs, documents, images, audio & video — private by design.`}</div>
+          <div style={{ fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.1 }}>Every file, beautifully handled.</div>
+          <div style={{ fontSize: 30, marginTop: 24, color: "#a0a3aa" }}>
+            {`${TOOLS.length} tools for PDFs, documents, images, audio and video. ${browser} run in your browser.`}
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 12 }}>
-          {formats.map((f) => (
-            <div key={f} style={{ border: "2px solid #2a2e37", borderRadius: 12, padding: "8px 16px", fontSize: 22, color: "#d5d7dc" }}>
-              {`.${f.toLowerCase()}`}
-            </div>
-          ))}
-        </div>
+        <div style={{ display: "flex", fontSize: 24, color: "#a0a3aa" }}>{"PDF · DOCX · XLSX · PPTX · JPG · PNG · HEIC · MP4 · MP3"}</div>
       </div>
     ),
     size,
