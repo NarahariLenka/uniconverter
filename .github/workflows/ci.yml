@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,3 +48,21 @@ jobs:
         run: >
           docker run --rm -v "$PWD/api/tests:/srv/tests:ro" -v "$PWD/api/pytest.ini:/srv/pytest.ini:ro"
           uniconvert-api sh -c "pip install --user -q pytest==9.2.0 python-docx==1.2.0 && python -m pytest -p no:cacheprovider"
+
+  deploy-api:
+    name: Deploy API to Render (only after all tests pass)
+    needs: [web, api]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          # Repository secret (Settings → Secrets and variables → Actions). Never printed.
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL secret not set — skipping API deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
+          echo "Render deploy triggered for ${GITHUB_SHA::7}"
