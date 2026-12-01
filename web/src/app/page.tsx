@@ -3,6 +3,7 @@ import { TOOLS } from "@/lib/tools/registry";
 import { ToolDirectory, RecentTools } from "@/components/tool-grid";
 import { FavouriteTools, PopularTools } from "@/components/home-sections";
 import { buttonClass } from "@/components/ui/button";
+import { FileFinder } from "@/components/file-finder";
 import { SITE } from "@/lib/site";
 
 const FORMATS = ["PDF", "DOCX", "XLSX", "PPTX", "CSV", "TXT", "HTML", "JPG", "PNG", "WebP", "HEIC", "MP4", "MOV", "WebM", "MP3", "WAV", "AAC", "FLAC", "GIF"];
@@ -45,23 +46,26 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <section className="border-b border-line">
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6 sm:pb-12 sm:pt-14">
-          <h1 className="max-w-3xl text-[2rem] font-semibold leading-tight tracking-tight text-ink [text-wrap:balance] sm:text-[2.6rem]">Every file, beautifully handled.</h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-2 sm:text-[17px]">
-            Convert, compress and edit PDFs, documents, images, audio and video. {browserCount} of the {TOOLS.length} tools run in your browser, so those files are never
-            uploaded. The other {serverTools.length} use our server, which deletes files after processing.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <Link href="/tools" className={buttonClass("primary", "md")}>
-              Explore all tools
-            </Link>
-            <Link href="/tools/merge-pdf" className={buttonClass("secondary", "md")}>
-              Merge PDF
-            </Link>
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pt-14 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-wider text-muted">
+              {TOOLS.length} tools · {browserCount} in your browser · {serverTools.length} on our server
+            </p>
+            <h1 className="mt-4 text-[2.6rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink [text-wrap:balance] sm:text-[3.6rem]">Every file, beautifully handled.</h1>
+            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">
+              Convert, compress and edit PDFs, documents, images, audio and video. Browser tools never upload your files; server tools delete them as soon as the job is done.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Link href="/tools" className={buttonClass("primary", "lg")}>
+                Explore all tools
+              </Link>
+              <Link href="/tools/merge-pdf" className={buttonClass("secondary", "lg")}>
+                Merge PDF
+              </Link>
+            </div>
+            <p className="mt-7 max-w-xl font-mono text-[12.5px] leading-6 text-muted">{FORMATS.map((f) => f.toLowerCase()).join("  ")}</p>
           </div>
-          <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">
-            <span className="text-ink-2">Formats:</span> {FORMATS.join(", ")} and more.
-          </p>
+          <FileFinder />
         </div>
       </section>
 

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CATEGORIES, TOOLS, TOOL_MAP, type CategoryId } from "@/lib/tools/registry";
-import { useFavourites, useRecents, clearRecents } from "@/lib/store";
+import { useFavourites, useRecents, clearRecents, toggleFavourite } from "@/lib/store";
+import { Star } from "@/components/icons";
 import { ToolCard } from "@/components/tool-card";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,20 @@ export function RecentTools() {
 
 const grid = "grid gap-2 sm:grid-cols-2 lg:grid-cols-3";
 
+function FavStar({ slug, name, on }: { slug: string; name: string; on: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => toggleFavourite(slug)}
+      className={cn("relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded transition-colors hover:bg-surface-2", on ? "text-brand" : "text-muted hover:text-ink")}
+      aria-pressed={on}
+      aria-label={on ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
+    >
+      <Star className={cn("size-4", on && "fill-current")} />
+    </button>
+  );
+}
+
 /** The full directory, grouped by category. Optional filter buttons (no free-text input: search lives in the header). */
 export function ToolDirectory({ initialFilter = "all", showFilters = true, level = 2 }: { initialFilter?: Filter; showFilters?: boolean; level?: 2 | 3 }) {
   const CatHeading = `h${level}` as "h2";
@@ -44,7 +59,7 @@ export function ToolDirectory({ initialFilter = "all", showFilters = true, level
   const categories = filter === "all" ? CATEGORIES : filter === "favourites" ? [] : CATEGORIES.filter((c) => c.id === filter);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {showFilters && (
         <div role="group" aria-label="Show tools" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
           {options.map((o) => (
@@ -86,20 +101,32 @@ export function ToolDirectory({ initialFilter = "all", showFilters = true, level
 
       {categories.map((c) => {
         const tools = TOOLS.filter((t) => t.category === c.id);
+        const index = String(CATEGORIES.findIndex((x) => x.id === c.id) + 1).padStart(2, "0");
         return (
-          <section key={c.id} aria-labelledby={`cat-${c.id}`}>
-            <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-line pb-2">
-              <CatHeading id={`cat-${c.id}`} className="text-base font-semibold text-ink">
-                {c.name} <span className="ml-1 text-sm font-normal text-muted tabular-nums">{tools.length}</span>
+          <section key={c.id} aria-labelledby={`cat-${c.id}`} className="grid gap-x-10 gap-y-3 border-t border-ink pt-4 md:grid-cols-[220px_1fr]">
+            <div>
+              <p className="font-mono text-xs text-brand">{index}</p>
+              <CatHeading id={`cat-${c.id}`} className="mt-1 text-lg font-bold tracking-tight text-ink">
+                <Link href={`/category/${c.id}`} className="hover:underline">
+                  {c.name}
+                </Link>
               </CatHeading>
-              <Link href={`/category/${c.id}`} className="hidden text-sm text-muted hover:text-ink sm:inline">
-                {c.blurb.replace(/\.$/, "")}
-              </Link>
+              <p className="mt-1 text-sm text-muted">{c.blurb}</p>
+              <p className="mt-2 font-mono text-xs text-muted">{tools.length} tools</p>
             </div>
-            <ul className={grid}>
+            <ul className="grid sm:grid-cols-2 sm:gap-x-8">
               {tools.map((t) => (
-                <li key={t.slug}>
-                  <ToolCard tool={t} favourite={favs.includes(t.slug)} headingLevel={(level + 1) as 3 | 4} />
+                <li key={t.slug} className="group relative flex items-start gap-2 border-b border-line py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/tools/${t.slug}`} className="text-[15px] font-semibold text-ink after:absolute after:inset-0 group-hover:text-brand">
+                      {t.name}
+                    </Link>
+                    <p className="text-[13.5px] leading-snug text-muted">
+                      {t.short}
+                      {t.runtime === "server" && <span className="ml-1.5 font-mono text-[11px] uppercase tracking-wide text-ink-2">server</span>}
+                    </p>
+                  </div>
+                  <FavStar slug={t.slug} name={t.name} on={favs.includes(t.slug)} />
                 </li>
               ))}
             </ul>

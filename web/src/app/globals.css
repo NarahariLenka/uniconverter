@@ -59,9 +59,9 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
-  /* System fonts: no downloads, native rendering on every platform. */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+    /* Schibsted Grotesk (newspaper grotesque) + IBM Plex Mono, self-hosted via next/font. */
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
   --animate-shimmer: shimmer 1.8s linear infinite;
 

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme";
 import { SiteHeader } from "@/components/site-header";
@@ -6,6 +7,10 @@ import { SiteFooter } from "@/components/site-footer";
 import { CommandPaletteHost } from "@/components/command-palette-host";
 import { Toaster } from "@/components/toaster";
 import { SITE } from "@/lib/site";
+
+// Self-hosted at build time by Next.js: no requests to Google from visitors.
+const sans = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-schibsted", display: "swap" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -30,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className="antialiased">
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
         <ThemeProvider>
           <SiteHeader />
