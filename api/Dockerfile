@@ -25,7 +25,10 @@ RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin app
 WORKDIR /srv
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# yt-dlp is upgraded to the newest release on every build so that site
+# changes are picked up automatically by the scheduled rebuild (see
+# .github/workflows/maintenance.yml). Everything else stays pinned.
+RUN pip install -r requirements.txt  && pip install --upgrade yt-dlp
 
 COPY --chown=app:app app ./app
 
