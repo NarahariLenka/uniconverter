@@ -1,0 +1,78 @@
+# Unattended maintenance. Runs on a schedule so the site keeps working
+# without anyone touching the code.
+name: Maintenance
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"     # every Monday 03:17 UTC: production health check
+    - cron: "41 4 1,15 * *"  # 1st and 15th: rebuild API with the newest yt-dlp
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+jobs:
+  health:
+    name: Production health check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx pymupdf python-docx openpyxl pillow
+      - name: Website responds
+        run: |
+          for path in / /tools /tools/merge-pdf /privacy /sitemap.xml; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 "https://uniconverter-app.vercel.app$path")
+            echo "$path -> $code"; [ "$code" = "200" ]
+          done
+      - name: Generate test documents
+        run: |
+          pip install python-pptx imageio-ffmpeg
+          cd web && python e2e/fixtures/make_fixtures.py
+      - name: Server tools convert real files
+        run: python api/scripts/smoke_production.py https://uniconverter-api.onrender.com web/e2e/fixtures/files
+        env:
+          PYTHONIOENCODING: utf-8
+      - name: Open an issue if anything failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Production health check failed ($(date -u +%F))" \
+            --body "The scheduled health check failed. Logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  refresh-api:
+    name: Rebuild API with the newest yt-dlp (tested first)
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 4 1,15 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image and run the full API test suite inside it
+        run: |
+          docker build --pull -t uniconvert-api ./api
+          docker run --rm -v "$PWD/api/tests:/srv/tests:ro" -v "$PWD/api/pytest.ini:/srv/pytest.ini:ro" \
+            uniconvert-api sh -c "pip install --user -q pytest==9.2.0 python-docx==1.2.0 && python -m pytest -p no:cacheprovider"
+      - name: Redeploy on Render only if tests passed
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          [ -n "$RENDER_DEPLOY_HOOK_URL" ] || { echo "::warning::No deploy hook secret"; exit 0; }
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null && echo "Render rebuild triggered"
+
+  keepalive:
+    name: Keep scheduled workflows enabled
+    runs-on: ubuntu-latest
+    steps:
+      # GitHub disables schedules in public repos after 60 days without activity.
+      # Re-enabling through the API keeps them running without fake commits.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in maintenance.yml ci.yml; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/enable" && echo "enabled $wf"
+          done
