@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CATEGORIES, TOOLS } from "@/lib/tools/registry";
 import { Logo } from "@/components/site-header";
+import { CurrentYear } from "@/components/current-year";
 
 export function SiteFooter() {
-  const year = new Date().getFullYear();
   return (
     <footer className="mt-16 border-t border-line">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.3fr_repeat(4,1fr)]">
@@ -36,7 +36,9 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {year} UniConvert</p>
+          <p>
+            © <CurrentYear fallback={new Date().getFullYear()} /> UniConvert
+          </p>
           <nav aria-label="Site" className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/tools" className="hover:text-ink">
               All tools
