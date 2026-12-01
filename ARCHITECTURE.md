@@ -52,7 +52,7 @@ api/                       FastAPI processing service
 * **Memory safety.** Canvases are released explicitly, object URLs are revoked, page rendering is capped at 36 MP, images at 60 MP, PDFs at 2000 pages, media at 700 MB.
 * **Real type detection.** `lib/files.ts` sniffs magic bytes; a file's extension is never trusted.
 * **Engines from CDNs.** ffmpeg.wasm core (31 MB) and Tesseract data are fetched on first use from jsDelivr (unpkg as fallback for FFmpeg), pinned to exact versions, cached by the browser. Only engine code is fetched — never user data. Small workers (pdf.js, ffmpeg wrapper) are served from our own origin (`public/vendor`, copied by `scripts/copy-assets.mjs`).
-* **UI system.** Design tokens in `globals.css` (light/dark), WCAG-AA contrast verified, Geist + Instrument Serif, Lucide icons, cmdk command palette, dnd-kit for accessible drag-and-drop (mouse, touch and keyboard).
+* **UI system.** Design tokens in `globals.css` (warm off-white / graphite, one rust accent, every pair WCAG AA), Schibsted Grotesk + IBM Plex Mono self-hosted with `next/font`, a custom 20px SVG icon set (`components/icons.tsx`), the tools-only command palette loaded on first use (`command-palette-host.tsx`), dnd-kit for drag-and-drop (mouse, touch and keyboard), and a homepage file finder that routes a dropped file to matching tools (`lib/file-routes.ts`) without uploading it.
 
 ### Adding a tool
 
