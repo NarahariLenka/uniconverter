@@ -27,7 +27,7 @@ Please **do not** open a public issue. Use GitHub's *Report a vulnerability* (pr
 ### Command injection & path traversal
 * All converters run via `subprocess.Popen` with an **argument list** (never a shell). Input files are saved under fixed names (`input.pdf`, `input.docx`, …); user file names are never used as paths.
 * Download names are sanitised (`sanitize_filename`) and sent via RFC 5987 `Content-Disposition`.
-* Job IDs must match `^[0-9a-f]{32}$`; jobs are only visible to the creating IP.
+* Job IDs must match `^[0-9a-f]{32}$`. The 128-bit random ID is a capability: it is not bound to an IP address, because client IPs change across proxy hops and mobile networks.
 * In the browser, ffmpeg.wasm also uses fixed virtual file names.
 
 ### SSRF (media downloader)
@@ -39,7 +39,7 @@ Please **do not** open a public issue. Use GitHub's *Report a vulnerability* (pr
 
 ### Abuse & availability
 * Per-IP sliding-window rate limits (conversion, media, polling), per-IP active job limit, bounded conversion/download concurrency with a “busy” response, processing timeouts, max media size/duration/height.
-* Client IP is taken from `X-Forwarded-For` **only** when `TRUST_PROXY_HEADERS=true` (right-most hop).
+* Client IP comes from the edge's own header (`CF-Connecting-IP`, `True-Client-IP`, `X-Real-IP`), falling back to the right-most `X-Forwarded-For` hop, **only** when `TRUST_PROXY_HEADERS=true`.
 * Rate limiting is in-memory (single instance). With multiple replicas, enforce limits at the proxy.
 
 ### Legal / platform terms (downloader)
@@ -52,6 +52,9 @@ Please **do not** open a public issue. Use GitHub's *Report a vulnerability* (pr
 * `'unsafe-inline'` scripts are allowed because pages are statically prerendered (no per-request nonce); no user-controlled HTML is ever rendered.
 * API: exact-origin CORS allow-list, `nosniff`, `default-src 'none'` CSP, no docs/OpenAPI endpoints exposed, generic 500 messages.
 * Container: non-root user (uid 1000), `tini`, minimal packages; compose example adds read-only root FS, dropped capabilities, `no-new-privileges`, memory and PID limits.
+
+### Monitoring
+A weekly scheduled workflow converts real files on the production server and opens an issue on failure. Deploy hooks are stored as GitHub secrets and never printed.
 
 ### Secrets
 No secrets are required. `.env*` files are git-ignored; `.env.example` contains placeholders only.
