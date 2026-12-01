@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { CommandPaletteHost } from "@/components/command-palette-host";
 import { Toaster } from "@/components/toaster";
+import { CursorTrail } from "@/components/cursor-trail";
 import { SITE } from "@/lib/site";
 
 // Self-hosted at build time by Next.js: no requests to Google from visitors.
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteFooter />
           <CommandPaletteHost />
           <Toaster />
+          <CursorTrail />
         </ThemeProvider>
       </body>
     </html>
