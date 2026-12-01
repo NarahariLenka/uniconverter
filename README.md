@@ -8,7 +8,7 @@ UniConvert is an open-source, privacy-first platform with **48 file tools**: a c
 
 - **Website:** Next.js 16 · TypeScript · Tailwind CSS 4 — statically generated, Lighthouse 98–99 / 100 / 100 / 100
 - **Processing API:** Python FastAPI · LibreOffice · pdf2docx · pdfplumber · yt-dlp · FFmpeg — one Docker image
-- **Tests:** 38 unit (web) · 65 API (pytest) · 50 browser end-to-end (Playwright), incl. 7 full-stack and 2 mobile
+- **Tests:** 43 unit (web) · 67 API (pytest) · 61 browser end-to-end (Playwright), incl. 13 full-stack (run against production) and 2 mobile
 
 | Document | Purpose |
 | --- | --- |
