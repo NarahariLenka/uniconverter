@@ -53,8 +53,8 @@ As of late 2026, Hugging Face requires a paid PRO subscription to host Docker (a
 
 ### Automatic deploys from GitHub
 
-* **API (Render):** CI deploys the API only after **all** tests pass (job `deploy-api` in `.github/workflows/ci.yml`). Setup once: Render dashboard → service → *Settings → Deploy Hook* → copy the URL → GitHub repo → *Settings → Secrets and variables → Actions → New repository secret* named `RENDER_DEPLOY_HOOK_URL`. The URL is a secret (anyone with it can trigger deploys); it is never printed in logs. If Render was connected through its GitHub app instead, its own auto-deploy also works.
-* **Website (Vercel):** install the Vercel GitHub app on the repository owner (`https://github.com/apps/vercel/installations/new`), then `vercel git connect` (or Project → Settings → Git). The project's Root Directory is `web`. Every push to `main` deploys production; pull requests get preview URLs.
+* **API (Render):** CI deploys the API only after **all** tests pass, and only when `api/` or `render.yaml` changed (job `deploy-api` in `.github/workflows/ci.yml`). Setup once: Render dashboard → service → *Settings → Deploy Hook* → copy the URL → GitHub repo → *Settings → Secrets and variables → Actions → New repository secret* named `RENDER_DEPLOY_HOOK_URL`. The URL is a secret (anyone with it can trigger deploys); it is never printed in logs. If Render was connected through its GitHub app instead, its own auto-deploy also works.
+* **Website (Vercel):** connected. Every push to `main` deploys production automatically. To reproduce on a fork: install the Vercel GitHub app on the repository owner (`https://github.com/apps/vercel/installations/new`), then `vercel git connect` (or Project → Settings → Git). The project's Root Directory is `web`. Every push to `main` deploys production; pull requests get preview URLs.
 
 ## 3. Self-hosting (any VPS or home server)
 
@@ -78,3 +78,6 @@ Edit `docker-compose.yml` for your domain (`NEXT_PUBLIC_*` build args, `ALLOWED_
 - [ ] `/api/health` shows `libreoffice`, `pdf2docx`, `pdfplumber`, `ytdlp`, `ffmpeg` = true
 - [ ] CI green (web tests + API tests inside the Docker image)
 - [ ] Privacy policy and terms reviewed for your jurisdiction
+
+## Unattended operation
+Scheduled health checks, fortnightly yt-dlp refreshes and workflow keepalive are described in [MAINTENANCE.md](MAINTENANCE.md).
