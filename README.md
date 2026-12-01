@@ -16,6 +16,7 @@ UniConvert is an open-source, privacy-first platform with **48 file tools**: a c
 | [SECURITY.md](SECURITY.md) | Threat model, controls, reporting vulnerabilities |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Free hosting options, costs, limits, step-by-step deploys |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow and standards |
+| [MAINTENANCE.md](MAINTENANCE.md) | Running unattended: automation, monitoring and known risks |
 
 ---
 
@@ -165,4 +166,4 @@ cd ../api && python -m pytest              # API tests
 
 UniConvert is licensed under the **GNU AGPL-3.0** (required because the API uses PyMuPDF, which is AGPL). If you run a modified version as a public service you must offer its source — set `NEXT_PUBLIC_SOURCE_URL` and a “Source code” link appears in the footer.
 
-Key dependencies: pdf-lib (@cantoo fork, MIT) · PDF.js (Apache-2.0) · ffmpeg.wasm (MIT wrapper; core GPL-2.0+) · tesseract.js (Apache-2.0) · SheetJS CE (Apache-2.0) · mammoth (BSD-2) · pptxgenjs (MIT) · heic2any (MIT; libheif LGPL) · JSZip (MIT/GPL-3 dual) · cmdk, dnd-kit, next-themes, lucide (MIT/ISC) · Next.js (MIT) · FastAPI (MIT) · LibreOffice (MPL-2.0) · pdf2docx (MIT) · PyMuPDF (AGPL-3.0) · pdfplumber (MIT) · openpyxl (MIT) · yt-dlp (Unlicense) · FFmpeg (LGPL/GPL) · nh3 (MIT) · Noto Sans (SIL OFL 1.1).
+Key dependencies: pdf-lib (@cantoo fork, MIT) · PDF.js (Apache-2.0) · ffmpeg.wasm (MIT wrapper; core GPL-2.0+) · tesseract.js (Apache-2.0) · SheetJS CE (Apache-2.0) · mammoth (BSD-2) · pptxgenjs (MIT) · heic2any (MIT; libheif LGPL) · JSZip (MIT/GPL-3 dual) · cmdk, dnd-kit, next-themes (MIT) · Schibsted Grotesk and IBM Plex Mono (SIL OFL 1.1) · Next.js (MIT) · FastAPI (MIT) · LibreOffice (MPL-2.0) · pdf2docx (MIT) · PyMuPDF (AGPL-3.0) · pdfplumber (MIT) · openpyxl (MIT) · yt-dlp (Unlicense) · FFmpeg (LGPL/GPL) · nh3 (MIT) · Noto Sans (SIL OFL 1.1).
