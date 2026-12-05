@@ -60,8 +60,6 @@ class Settings:
     tmp_root: Path = Path(os.environ.get("UNICONVERT_TMP", Path(tempfile.gettempdir()) / "uniconvert"))
     ffmpeg_location: str | None = os.environ.get("FFMPEG_LOCATION") or None
     soffice_path: str | None = os.environ.get("SOFFICE_PATH") or None
-    # Optional outbound proxy for media extraction (some hosts' IPs are blocked by platforms).
-    media_proxy: str | None = os.environ.get("MEDIA_PROXY") or None
 
 
 settings = Settings()

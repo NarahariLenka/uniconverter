@@ -22,6 +22,12 @@ UniConvert is an open-source, privacy-first platform with **48 file tools**: a c
 
 ## Feature status matrix
 
+The eight Audio & Video tools accept local files and, when the processing API
+is configured, permitted media URLs. Choose **Paste URL**, fetch the available
+details, and confirm your permission before importing. The tool processes the
+imported file on your device. URL imports are limited to 50 MB in the browser
+and also follow the server's media limits and platform policies.
+
 Legend: ✅ implemented **and verified by an automated test that checks the output file** · ☑️ implemented, verified manually or by build/unit level only · ⚠️ implemented with a documented limitation.
 "Runs in" — 🖥 the user's browser, ☁️ the processing API.
 

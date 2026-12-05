@@ -35,7 +35,8 @@ Please **do not** open a public issue. Use GitHub's *Report a vulnerability* (pr
 * Host resolved; **every** returned address must be globally routable (blocks loopback, RFC 1918, link-local incl. `169.254.169.254`, CGNAT, multicast, reserved, IPv4-mapped IPv6, decimal-encoded IPs).
 * Direct links: redirects followed manually with re-validation of each hop (max 5).
 * Platform links: yt-dlp is restricted to that platform's extractors; the **generic extractor is never enabled**, so a link cannot make the server crawl arbitrary hosts. No cookies, credentials, cache or playlists.
-* **Residual risk:** DNS rebinding between validation and connection, and CDN URLs chosen by yt-dlp extractors, are not re-validated at socket level. Mitigation in deployment: run the API on a host/network without access to internal services (true for the free hosts in DEPLOYMENT.md), or add egress firewall rules.
+* Both direct downloads and platform requests connect to validated IPs while retaining the origin hostname for TLS. Platform requests use a single guarded HTTP(S) transport and skip proxy settings. Native media downloads use the same transport. FFmpeg input protocols are restricted to local files and pipes.
+* Media results are private capabilities with a fixed TTL. Servers that support ranges advertise it in job status. The client deletes the job after it receives the file. Expiry and cancellation clean abandoned jobs.
 
 ### Abuse & availability
 * Per-IP sliding-window rate limits (conversion, media, polling), per-IP active job limit, bounded conversion/download concurrency with a “busy” response, processing timeouts, max media size/duration/height.

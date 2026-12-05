@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Added a shared URL import workflow to all eight browser audio/video tools.
+- Cleared stale downloader inspection results when the URL changes.
+- Added direct-link MP3 extraction and stricter platform video quality and MP4 output handling.
+- Pinned direct media fetches to validated addresses at every redirect.
+- Restricted yt-dlp egress to validated HTTP(S) and FFmpeg to local inputs.
+- Added retriable range transfers for large media and explicit job cleanup.
+- Updated the vulnerable transitive image parser and matcher dependencies. The
+  web package now declares Node 22 as its minimum.
+
 ## 2026-12-01
 - Editorial redesign: Schibsted Grotesk and IBM Plex Mono, restrained palette, custom icons, numbered tool directory.
 - Homepage file finder: drop any file to see the tools that accept it (type detected in the browser).

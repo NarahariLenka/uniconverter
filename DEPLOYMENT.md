@@ -69,7 +69,7 @@ Edit `docker-compose.yml` for your domain (`NEXT_PUBLIC_*` build args, `ALLOWED_
 * **Update yt-dlp regularly** — sites change constantly. Bump `yt-dlp` in `api/requirements.txt` and redeploy (monthly, or when extraction breaks).
 * **Health:** `GET /api/health` (also used by the container `HEALTHCHECK`).
 * **Tuning:** all limits are environment variables — see `.env.example`.
-* **Media proxy:** if your host's IP is blocked by platforms, `MEDIA_PROXY` routes yt-dlp traffic through an HTTP proxy you control. Respect platform terms; never use it to evade access controls.
+* **Platform access:** media requests connect directly to validated destinations. An upstream proxy would move DNS resolution outside that validation. If a platform refuses cloud-origin requests, use another authorized source.
 * **Custom domain later:** add it in Vercel, update `NEXT_PUBLIC_SITE_URL` and `ALLOWED_ORIGINS`, redeploy.
 
 ## Pre-launch checklist

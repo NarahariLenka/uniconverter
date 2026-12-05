@@ -7,6 +7,7 @@ import { Callout } from "@/components/ui/misc";
 import { Info } from "@/components/icons";
 import { AUDIO_CODEC, ffJob } from "../media/common";
 import { TrimTool } from "../media/trim-tool";
+import { MediaSource } from "../media/media-source";
 
 const VIDEO = { accept: ["mp4", "webm", "avi", "ogg"] as BatchConfig["accept"], acceptAttr: "video/*,.mkv,.mov,.avi", acceptLabel: "MP4, MOV, WebM, MKV, AVI" };
 const AUDIO = { accept: ["mp3", "wav", "ogg", "flac", "aac", "mp4", "webm"] as BatchConfig["accept"], acceptAttr: "audio/*,.m4a,.aac,.flac,.ogg,.opus,.wav,.mp3,.weba", acceptLabel: "MP3, WAV, AAC, M4A, OGG, FLAC" };
@@ -194,5 +195,5 @@ export default function MediaGroup({ slug }: { slug: string }) {
   if (slug === "trim-audio") return <TrimTool slug={slug} kind="audio" />;
   const config = configs[slug];
   if (!config) throw new ToolError(`Unknown tool ${slug}`);
-  return <BatchTool slug={slug} config={config} />;
+  return <BatchTool slug={slug} config={config} Input={MediaSource} />;
 }
