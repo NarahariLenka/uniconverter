@@ -29,6 +29,7 @@ interface Job {
   error: string | null;
   filename: string | null;
   size: number | null;
+  range_download?: boolean;
 }
 
 type Phase = "idle" | "inspecting" | "inspected" | "server" | "transfer" | "done";
@@ -43,7 +44,6 @@ export default function DownloadGroup({ slug }: { slug: string }) {
   const [job, setJob] = useState<Job | null>(null);
   const [transfer, setTransfer] = useState<{ received: number; total: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const jobIdRef = useRef<string | null>(null);
   const server = useServerReady(true);
   const detected = url.trim() ? detectPlatform(url) : null;
 
@@ -51,40 +51,53 @@ export default function DownloadGroup({ slug }: { slug: string }) {
 
   const inspect = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (abortRef.current) return;
     setError(null);
     setData(null);
     setJob(null);
     const parsed = parseUrl(url);
     if (!parsed) return setError("Enter a valid http(s) link, e.g. https://vimeo.com/123456.");
     if (detected?.id === "unknown") return setError(`This site isn't supported. Supported: ${SUPPORTED_PLATFORMS.join(", ")} and direct links to media files.`);
+    const ac = new AbortController();
+    abortRef.current = ac;
     setPhase("inspecting");
     try {
-      const res = await apiJson<Inspect>("/api/media/inspect", { method: "POST", body: JSON.stringify({ url: parsed.toString() }) });
+      const res = await apiJson<Inspect>("/api/media/inspect", {
+        method: "POST",
+        body: JSON.stringify({ url: parsed.toString() }),
+        signal: ac.signal,
+      });
+      if (ac.signal.aborted) return;
       setData(res);
-      setChoice(res.formats.heights.length ? String(res.formats.heights[0]) : res.formats.audio ? "audio" : "best");
+      setChoice(res.formats.direct ? "best" : res.formats.heights.length ? String(res.formats.heights[0]) : res.formats.audio ? "audio" : "best");
       setAttest(false);
       setPhase("inspected");
     } catch (err) {
+      if (ac.signal.aborted) return;
       setError((err as Error).message);
       setPhase("idle");
+    } finally {
+      if (abortRef.current === ac) abortRef.current = null;
     }
   };
 
   const start = async () => {
-    if (!data) return;
+    if (!data || abortRef.current) return;
     setError(null);
     markUsed(slug);
     const ac = new AbortController();
     abortRef.current = ac;
     setPhase("server");
+    setJob(null);
+    let jobId: string | undefined;
     try {
       const kind = choice === "audio" ? "audio" : "video";
       const created = await apiJson<{ id: string }>("/api/media/jobs", {
         method: "POST",
-        body: JSON.stringify({ url: data.info.webpage_url || url, kind, height: kind === "video" && choice !== "best" ? Number(choice) : null, attest }),
-        signal: ac.signal,
+        body: JSON.stringify({ url, kind, height: kind === "video" && choice !== "best" ? Number(choice) : null, attest }),
+        signal: AbortSignal.timeout(120_000),
       });
-      jobIdRef.current = created.id;
+      jobId = created.id;
       // Poll the server-side job.
       let j: Job;
       for (;;) {
@@ -97,9 +110,8 @@ export default function DownloadGroup({ slug }: { slug: string }) {
         await new Promise((r) => setTimeout(r, 1000));
       }
       setPhase("transfer");
-      const { blob, filename } = await downloadWithProgress(`${API_URL}/api/media/jobs/${created.id}/file`, ac.signal, (received, total) => setTransfer({ received, total: total || j.size || 0 }));
+      const { blob, filename } = await downloadWithProgress(`${API_URL}/api/media/jobs/${created.id}/file`, ac.signal, (received, total) => setTransfer({ received, total: total || j.size || 0 }), undefined, j.range_download ? j.size ?? 0 : 0);
       downloadBlob(blob, filename ?? j.filename ?? "download.mp4");
-      jobIdRef.current = null;
       setPhase("done");
       toast("success", "Download complete", filename ?? undefined);
     } catch (err) {
@@ -112,22 +124,31 @@ export default function DownloadGroup({ slug }: { slug: string }) {
         setPhase("inspected");
       }
     } finally {
+      if (jobId) void apiJson(`/api/media/jobs/${jobId}`, { method: "DELETE", signal: AbortSignal.timeout(10_000) }).catch(() => {});
       abortRef.current = null;
       setTransfer(null);
     }
   };
 
-  const cancel = async () => {
+  const cancel = () => {
     abortRef.current?.abort();
-    const id = jobIdRef.current;
-    jobIdRef.current = null;
-    if (id) await apiJson(`/api/media/jobs/${id}`, { method: "DELETE" }).catch(() => {});
   };
 
   const reset = () => {
     setUrl("");
     setData(null);
     setJob(null);
+    setError(null);
+    setPhase("idle");
+  };
+
+  const changeUrl = (value: string) => {
+    if (phase === "inspecting") {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
+    setUrl(value);
+    setData(null);
     setError(null);
     setPhase("idle");
   };
@@ -154,13 +175,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
               autoComplete="off"
               spellCheck={false}
               value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                if (phase !== "idle" && !busy) {
-                  setPhase("idle");
-                  setData(null);
-                }
-              }}
+              onChange={(e) => changeUrl(e.target.value)}
               placeholder="https://vimeo.com/… or a direct .mp4 link"
               className="h-12 w-full rounded-md border border-line bg-surface pl-10 pr-28 text-[15px] text-ink outline-none focus:border-line-strong"
               disabled={busy}
@@ -179,12 +194,13 @@ export default function DownloadGroup({ slug }: { slug: string }) {
               size="lg"
               onClick={async () => {
                 try {
-                  setUrl((await navigator.clipboard.readText()).trim());
+                  const value = (await navigator.clipboard.readText()).trim();
+                  if (!abortRef.current) changeUrl(value);
                 } catch {
                   toast("info", "Clipboard access was blocked", "Paste the link with Ctrl+V instead.");
                 }
               }}
-              disabled={busy}
+              disabled={busy || phase === "inspecting"}
               aria-label="Paste link from clipboard"
             >
               <ClipboardPaste className="size-4" aria-hidden="true" />

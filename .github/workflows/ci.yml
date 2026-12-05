@@ -41,6 +41,13 @@ jobs:
       - run: npx playwright test
         env:
           CI: "1"
+      - name: Browser media import regressions with mocked API
+        env:
+          CI: "1"
+          NEXT_PUBLIC_API_URL: https://media-api.example.test
+        run: |
+          npm run build
+          npx playwright test e2e/media-import.spec.ts
 
   api:
     name: API — tests inside the production Docker image (incl. LibreOffice)

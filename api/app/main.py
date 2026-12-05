@@ -22,9 +22,10 @@ from .routers import convert, media as media_router
 from .services import media
 from .services.convert import soffice_binary
 
-__version__ = "1.0.2"
+__version__ = "1.1.0"
 log = logging.getLogger("uniconvert")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 async def _janitor() -> None:
@@ -74,8 +75,8 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_origin_regex=settings.allowed_origin_regex,
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["content-type"],
-    expose_headers=["content-disposition", "content-length"],
+    allow_headers=["content-type", "range"],
+    expose_headers=["content-disposition", "content-length", "content-range"],
     max_age=600,
 )
 

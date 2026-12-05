@@ -76,6 +76,31 @@ def test_redirect_to_private_ip_is_blocked(monkeypatch):
         ssrf.open_stream(client, "https://public.example.com/file.mp4")
 
 
+def test_direct_fetch_connects_to_validated_ip_with_original_tls_name(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(ssrf, "resolve_public", lambda host: ["93.184.216.34"])
+    destinations = []
+
+    def handler(request):
+        destinations.append((request.url.host, request.headers["host"], request.extensions["sni_hostname"]))
+        if request.url.path == "/first.mp4":
+            return httpx.Response(302, headers={"location": "https://cdn.example.com/final.mp4"})
+        return httpx.Response(200, content=b"test")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        response = ssrf.open_stream(client, "https://media.example.com/first.mp4")
+        try:
+            assert response.url.host == "cdn.example.com"
+            assert response.read() == b"test"
+        finally:
+            response.close()
+    assert destinations == [
+        ("93.184.216.34", "media.example.com", "media.example.com"),
+        ("93.184.216.34", "cdn.example.com", "cdn.example.com"),
+    ]
+
+
 @pytest.mark.parametrize(
     "raw,expected",
     [

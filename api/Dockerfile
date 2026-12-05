@@ -28,7 +28,9 @@ COPY requirements.txt .
 # yt-dlp is upgraded to the newest release on every build so that site
 # changes are picked up automatically by the scheduled rebuild (see
 # .github/workflows/maintenance.yml). Everything else stays pinned.
-RUN pip install -r requirements.txt  && pip install --upgrade yt-dlp
+RUN pip install pip==26.3 \
+ && pip install -r requirements.txt \
+ && pip install --upgrade yt-dlp
 
 COPY --chown=app:app app ./app
 
@@ -40,4 +42,4 @@ HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 # --no-proxy-headers: client IPs are taken from X-Forwarded-For only when TRUST_PROXY_HEADERS=true.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --no-proxy-headers --timeout-keep-alive 30"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --no-proxy-headers --no-access-log --timeout-keep-alive 30"]

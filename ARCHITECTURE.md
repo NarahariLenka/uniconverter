@@ -81,7 +81,7 @@ api/                       FastAPI processing service
 | `POST /api/media/inspect` | URL → platform, metadata, formats, policy |
 | `POST /api/media/jobs` | Start a permitted download (policy re-checked server-side) |
 | `GET /api/media/jobs/{id}` | Progress |
-| `GET /api/media/jobs/{id}/file` | One-time delivery, then deletion |
+| `GET /api/media/jobs/{id}/file` | Media transfer with optional single byte ranges |
 | `DELETE /api/media/jobs/{id}` | Cancel |
 
 Request lifecycle for conversions: rate-limit → stream upload to a private random directory with a hard size cap → detect the real type → structural checks (zip-bomb, page count, encryption) → bounded-concurrency queue → converter in a child process with timeout and resource limits → stream the result → delete the directory in a background task after the response is sent.

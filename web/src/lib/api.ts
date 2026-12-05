@@ -110,30 +110,85 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
 }
 
 /** Streams a download with progress into a Blob. */
-export async function downloadWithProgress(url: string, signal: AbortSignal, onProgress: (received: number, total: number) => void) {
+export async function downloadWithProgress(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (received: number, total: number) => void,
+  maxBytes = Infinity,
+  expectedSize = 0,
+) {
+  const chunkSize = 4 * 1024 * 1024;
+  if (expectedSize > maxBytes) throw new ToolError("This file is too large to import into your browser.", "too-large");
+  if (expectedSize > chunkSize) {
+    const parts: Blob[] = [];
+    let filename: string | null = null;
+    for (let offset = 0; offset < expectedSize; offset += chunkSize) {
+      const end = Math.min(offset + chunkSize, expectedSize) - 1;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const part = await readDownload(url, signal, (received) => onProgress(offset + received, expectedSize), end - offset + 1, {
+            range: `bytes=${offset}-${end}`,
+            contentRange: `bytes ${offset}-${end}/${expectedSize}`,
+          });
+          parts.push(part.blob);
+          filename ??= part.filename;
+          break;
+        } catch (error) {
+          if (attempt === 2 || signal.aborted || !(error instanceof ToolError) || error.code !== "network") throw error;
+        }
+      }
+    }
+    return { blob: new Blob(parts, { type: parts[0]?.type }), filename };
+  }
+  return readDownload(url, signal, onProgress, maxBytes);
+}
+
+async function readDownload(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (received: number, total: number) => void,
+  maxBytes: number,
+  byteRange?: { range: string; contentRange: string },
+) {
   let res: Response;
   try {
-    res = await fetch(url, { signal });
+    res = await fetch(url, { signal, headers: byteRange ? { Range: byteRange.range } : undefined });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
     throw new ToolError("The download was interrupted by a network error.", "network");
   }
   if (!res.ok || !res.body) throw await readError(res.status, await res.text().catch(() => ""));
+  if (byteRange && (res.status !== 206 || res.headers.get("content-range") !== byteRange.contentRange)) {
+    await res.body.cancel();
+    throw new ToolError("The server returned an invalid download range. Try again after the server is updated.", "server");
+  }
   const total = Number(res.headers.get("content-length")) || 0;
   const reader = res.body.getReader();
+  if (total > maxBytes) {
+    await reader.cancel();
+    throw new ToolError("This file is too large to import into your browser.", "too-large");
+  }
   const chunks: Uint8Array[] = [];
   let received = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
       received += value.length;
+      if (received > maxBytes) {
+        await reader.cancel();
+        throw new ToolError("This file is too large to import into your browser.", "too-large");
+      }
+      chunks.push(value);
       onProgress(received, total);
     }
   } catch (e) {
+    if (e instanceof ToolError) throw e;
     if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
     throw new ToolError("The download was interrupted.", "network");
+  }
+  if ((byteRange && received !== maxBytes) || (total && received !== total)) {
+    throw new ToolError("The download ended before the whole file arrived.", "network");
   }
   const cd = res.headers.get("content-disposition") ?? "";
   const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(cd);

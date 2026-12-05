@@ -8,7 +8,7 @@ import { terminateFFmpeg } from "@/lib/media/ffmpeg";
 import { baseName, sniffFile } from "@/lib/files";
 import { markUsed } from "@/lib/store";
 import { formatDuration, parseTimecode, cn } from "@/lib/utils";
-import { Dropzone } from "../framework/dropzone";
+import { MediaSource } from "./media-source";
 import { Results } from "../framework/results";
 import { useObjectUrl } from "../framework/preview";
 import type { Output } from "../framework/types";
@@ -87,7 +87,8 @@ export function TrimTool({ slug, kind }: { slug: string; kind: "audio" | "video"
     return (
       <div className="space-y-4">
         <Callout icon={<Info className="size-4 text-muted" />}>Runs on your device with FFmpeg (WebAssembly). The engine (~31 MB) downloads once on first use.</Callout>
-        <Dropzone
+        <MediaSource
+          audioInput={kind === "audio"}
           accept={kind === "video" ? ["mp4", "webm", "avi", "ogg"] : ["mp3", "wav", "ogg", "flac", "aac", "mp4", "webm"]}
           acceptAttr={kind === "video" ? "video/*,.mkv,.mov" : "audio/*,.m4a,.aac,.flac,.ogg,.opus"}
           acceptLabel={kind === "video" ? "One video: MP4, MOV, WebM or MKV" : "One audio file: MP3, WAV, AAC, M4A, OGG or FLAC"}

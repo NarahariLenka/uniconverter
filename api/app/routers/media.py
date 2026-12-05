@@ -9,12 +9,10 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from starlette.background import BackgroundTask
 
 from ..config import settings
 from ..security.ratelimit import client_ip, limit
 from ..services import media
-from ..services.policy import match_platform
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -29,6 +27,7 @@ class JobBody(BaseModel):
     kind: Literal["video", "audio"] = "video"
     height: int | None = Field(default=None, ge=144, le=4320)
     attest: bool = False
+    max_bytes: int | None = Field(default=None, gt=0)
 
 
 def _job_or_404(job_id: str) -> media.Job:
@@ -69,10 +68,11 @@ async def create_job(body: JobBody, request: Request):
         raise HTTPException(403, "Please confirm that you own this content or have permission to download it.")
     if info["info"]["is_live"]:
         raise HTTPException(422, "Live streams cannot be downloaded.")
-    if body.kind == "audio" and match_platform(info["info"]["webpage_url"]) is None:
-        raise HTTPException(422, "Audio extraction is only available for supported sites. For direct links, download the file and use the Extract Audio tool.")
+    direct = info["formats"]["direct"]
+    if body.max_bytes and direct and direct["size"] and direct["size"] > body.max_bytes:
+        raise HTTPException(413, "This file exceeds the requested import size limit.")
     try:
-        job = media.jobs.create(client_ip(request), info["info"]["webpage_url"], body.kind, body.height)
+        job = media.jobs.create(client_ip(request), body.url, body.kind, body.height, body.attest, body.max_bytes)
     except media.MediaError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     return {"id": job.id}
@@ -83,14 +83,14 @@ async def job_status(job_id: str):
     return _job_or_404(job_id).public()
 
 
-@router.get("/jobs/{job_id}/file")
-async def job_file(job_id: str):
+@router.get("/jobs/{job_id}/file", dependencies=[Depends(limit("poll", settings.rate_poll_per_min))])
+async def job_file(job_id: str, request: Request):
     job = _job_or_404(job_id)
+    byte_range = request.headers.get("range")
+    if byte_range and not re.fullmatch(r"bytes=(?:[0-9]+-[0-9]*|-[0-9]+)", byte_range):
+        raise HTTPException(416, "Request a single byte range.")
     if job.status != "ready" or not job.path or not job.path.exists():
         raise HTTPException(409, "This download is not ready.")
-    if job.delivered:
-        raise HTTPException(410, "This file was already delivered and has been deleted.")
-    job.delivered = True
     name = job.filename or job.path.name
     ascii_name = name.encode("ascii", "ignore").decode().replace('"', "") or "download"
     return FileResponse(
@@ -98,9 +98,8 @@ async def job_file(job_id: str):
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}",
-            "Cache-Control": "no-store",
+            "Cache-Control": "no-store, no-transform",
         },
-        background=BackgroundTask(media.jobs.remove, job.id),
     )
 
 

@@ -13,6 +13,8 @@ import os
 import signal
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 try:  # POSIX only
@@ -71,6 +73,7 @@ def run(
     timeout: int,
     mem_mb: int = 1536,
     fsize_mb: int = 600,
+    cancel: threading.Event | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     posix = os.name == "posix"
     try:
@@ -86,9 +89,16 @@ def run(
         )
     except FileNotFoundError as exc:
         raise ConversionError("The conversion engine is not installed on this server.", 503) from exc
-    try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        cancelled = cancel is not None and cancel.is_set()
+        if not cancelled and remaining > 0:
+            try:
+                out, err = proc.communicate(timeout=min(remaining, 0.5) if cancel else remaining)
+                break
+            except subprocess.TimeoutExpired:
+                continue
         if posix:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
@@ -97,6 +107,8 @@ def run(
         else:
             proc.kill()
         proc.communicate()
+        if cancelled:
+            raise ConversionError("Media processing was cancelled.", 499)
         raise ConversionError("The conversion took too long and was stopped. Try a smaller or simpler file.", 504)
     return subprocess.CompletedProcess(cmd, proc.returncode, out[-20000:], err[-20000:])
 

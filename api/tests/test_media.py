@@ -1,5 +1,8 @@
 import threading
 import time
+import json
+import shutil
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -65,6 +68,16 @@ MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 200_000
 
 
 class _Handler(BaseHTTPRequestHandler):
+    def do_HEAD(self):  # noqa: N802
+        if self.path == "/clip.mp4":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(MP4)))
+            self.end_headers()
+        else:
+            self.send_response(405)
+            self.end_headers()
+
     def do_GET(self):  # noqa: N802
         if self.path == "/slow.mp4":
             self.send_response(200)
@@ -102,7 +115,9 @@ def local_server(monkeypatch):
     orig_send = httpx.Client.send
 
     def send(self, request, **kw):
-        if request.url.host == "media.test-cdn.com":
+        if request.headers.get("host") == "media.test-cdn.com":
+            assert request.url.host == "93.184.216.34"
+            assert request.extensions["sni_hostname"] == "media.test-cdn.com"
             request.url = request.url.copy_with(scheme="http", host="127.0.0.1", port=port)
         return orig_send(self, request, **kw)
 
@@ -135,9 +150,90 @@ def test_direct_download_full_lifecycle(client, local_server):
     assert f.status_code == 200
     assert f.content == MP4
     assert "clip.mp4" in f.headers["content-disposition"]
-    # One-time delivery: the file is deleted afterwards.
-    time.sleep(0.2)
+    partial = client.get(f"/api/media/jobs/{jid}/file", headers={"Range": "bytes=0-11"})
+    assert partial.status_code == 206
+    assert partial.content == MP4[:12]
+    # The client deletes the job after all chunks have arrived.
+    assert client.delete(f"/api/media/jobs/{jid}").status_code == 200
     assert client.get(f"/api/media/jobs/{jid}").status_code == 404
+
+
+def test_direct_mp3_job_calls_audio_postprocessor(client, local_server, monkeypatch):
+    def fake_postprocess(src, kind, cancel, deadline):
+        assert kind == "audio"
+        assert src.read_bytes() == MP4
+        output = src.with_suffix(".mp3")
+        output.write_bytes(b"ID3 test output")
+        return output
+
+    monkeypatch.setattr(media, "_postprocess", fake_postprocess)
+    url = f"{local_server}/clip.mp4"
+    response = client.post("/api/media/jobs", json={"url": url, "kind": "audio", "attest": True})
+    assert response.status_code == 200, response.text
+    jid = response.json()["id"]
+    status = _wait(client, jid, {"ready", "error"})
+    assert status["status"] == "ready", status
+    assert status["filename"] == "clip.mp3"
+    assert client.get(f"/api/media/jobs/{jid}/file").content == b"ID3 test output"
+
+
+def test_browser_import_limit_rejects_known_oversized_media(client, local_server):
+    response = client.post("/api/media/jobs", json={
+        "url": f"{local_server}/clip.mp4", "attest": True, "max_bytes": 1024,
+    })
+    assert response.status_code == 413, response.text
+
+
+def test_video_format_fallbacks_apply_height_ceiling():
+    allowed_height = min(4320, media.settings.max_video_height)
+    for alternative in media._format_selector("video", 4320).split("/"):
+        assert f"[height<={allowed_height}]" in alternative
+
+
+def test_mp4_postprocess_does_not_return_original_on_failure(tmp_path, monkeypatch):
+    from subprocess import CompletedProcess
+
+    from app.services import sandbox
+
+    src = tmp_path / "original.webm"
+    src.write_bytes(b"test media")
+    monkeypatch.setattr(media, "_ffmpeg", lambda: "ffmpeg")
+
+    def fail(cmd, **_):
+        assert cmd[cmd.index("-f") + 1] == "mp4"
+        return CompletedProcess(cmd, 1)
+
+    monkeypatch.setattr(sandbox, "run", fail)
+    with pytest.raises(media.MediaError, match="could not package"):
+        media._postprocess(src, "video", threading.Event(), time.time() + 10)
+
+
+def test_actual_ffmpeg_outputs_are_playable(tmp_path):
+    ffmpeg = media._ffmpeg()
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("Real media output checks require FFmpeg and FFprobe.")
+
+    source = tmp_path / "source.mkv"
+    subprocess.run([
+        ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i", "color=blue:size=128x96:rate=10",
+        "-f", "lavfi", "-i", "sine=frequency=440", "-t", "1", "-c:v", "libx264", "-c:a", "aac", str(source),
+    ], check=True, timeout=15)
+    cancel = threading.Event()
+    video = media._postprocess(source, "video", cancel, time.time() + 20)
+    audio = media._postprocess(shutil.copyfile(video, tmp_path / "copy.mp4"), "audio", cancel, time.time() + 20)
+
+    for output, container, streams in (
+        (video, "mp4", {"video", "audio"}),
+        (audio, "mp3", {"audio"}),
+    ):
+        assert output.stat().st_size > 0
+        measured = json.loads(subprocess.check_output([
+            ffprobe, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(output),
+        ], timeout=15))
+        assert container in measured["format"]["format_name"].split(",")
+        assert {stream["codec_type"] for stream in measured["streams"]} == streams
+        subprocess.run([ffmpeg, "-v", "error", "-xerror", "-i", str(output), "-f", "null", "-"], check=True, timeout=15)
 
 
 def test_direct_link_that_is_not_media_is_rejected(client, local_server):

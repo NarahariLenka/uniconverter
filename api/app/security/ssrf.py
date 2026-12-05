@@ -41,10 +41,13 @@ def normalize_url(raw: str) -> str:
         raise UnsafeURLError("Enter a valid link (up to 2048 characters).")
     if "://" not in raw:
         raw = "https://" + raw
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+    except ValueError as exc:
+        raise UnsafeURLError("Enter a valid web link.") from exc
     if parts.scheme not in ("http", "https"):
         raise UnsafeURLError("Only http and https links are supported.")
-    if parts.username or parts.password:
+    if parts.username is not None or parts.password is not None:
         raise UnsafeURLError("Links containing credentials are not allowed.")
     host = (parts.hostname or "").rstrip(".").lower()
     if not host or "." not in host:
@@ -53,7 +56,7 @@ def normalize_url(raw: str) -> str:
         port = parts.port
     except ValueError as exc:
         raise UnsafeURLError("This link has an invalid port.") from exc
-    if port not in (None, 80, 443):
+    if port not in (None, 443 if parts.scheme == "https" else 80):
         raise UnsafeURLError("Links to non-standard ports are not allowed.")
     try:
         host.encode("idna")
@@ -94,16 +97,30 @@ def validate_url(raw: str) -> str:
 
 def open_stream(client: httpx.Client, url: str, method: str = "GET") -> httpx.Response:
     """Follows redirects manually, validating each hop. Caller must close the response."""
-    current = validate_url(url)
+    current = normalize_url(url)
     for _ in range(MAX_REDIRECTS + 1):
-        req = client.build_request(method, current)
-        resp = client.send(req, stream=True, follow_redirects=False)
+        origin = httpx.URL(current)
+        addresses = resolve_public(origin.host)
+        for index, address in enumerate(addresses):
+            req = client.build_request(
+                method,
+                origin.copy_with(host=address),
+                headers={"Host": origin.netloc.decode("ascii"), "Connection": "close"},
+                extensions={"sni_hostname": origin.host},
+            )
+            try:
+                resp = client.send(req, stream=True, follow_redirects=False)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if index == len(addresses) - 1:
+                    raise
+        resp.request.url = origin
         if resp.is_redirect:
             location = resp.headers.get("location")
             resp.close()
             if not location:
                 raise UnsafeURLError("The link redirected without a destination.")
-            current = validate_url(str(httpx.URL(current).join(location)))
+            current = normalize_url(str(origin.join(location)))
             continue
         return resp
     raise UnsafeURLError("The link redirected too many times.")

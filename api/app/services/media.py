@@ -23,7 +23,7 @@ import httpx
 
 from ..config import settings
 from ..security.files import new_workspace, sanitize_filename
-from ..security.ssrf import UnsafeURLError, open_stream, validate_url
+from ..security.ssrf import UnsafeURLError, normalize_url, open_stream, validate_url
 from .policy import Platform, decide, is_direct_media, match_platform
 
 MB = 1024 * 1024
@@ -61,8 +61,6 @@ def _ydl_opts(platform: Platform, extra: dict | None = None) -> dict:
     }
     if settings.ffmpeg_location:
         opts["ffmpeg_location"] = settings.ffmpeg_location
-    if settings.media_proxy:
-        opts["proxy"] = settings.media_proxy
     if extra:
         opts.update(extra)
     return opts
@@ -85,6 +83,10 @@ def _friendly_ydl_error(exc: Exception) -> MediaError:
         return MediaError("This video is unavailable — it may have been removed, made private or be blocked in the server's region.")
     if "rate" in low and "limit" in low or "429" in low or "bot" in low:
         return MediaError("The platform is temporarily refusing requests from our server (rate limiting / bot protection). Try again later.", 503)
+    if "403" in low or "forbidden" in low:
+        return MediaError("The platform refused access from this server. Try another authorized source.", 502)
+    if "timed out" in low or "timeout" in low:
+        return MediaError("The media site took too long to respond.", 504)
     if "larger than max-filesize" in low or "file is larger" in low:
         return MediaError(f"This media is larger than the {settings.max_download_mb} MB limit.", 413)
     return MediaError("The media information could not be retrieved from this link. The site may have changed or blocked the request.")
@@ -101,10 +103,10 @@ def inspect(url: str) -> dict:
             return _inspect_direct(url)
         raise MediaError("This site isn't supported. Supported: " + ", ".join(p.name for p in _platforms()) + ", and direct links to media files.", 400)
 
-    import yt_dlp
+    from ..security.extractor import GuardedYoutubeDL
 
     try:
-        with yt_dlp.YoutubeDL(_ydl_opts(platform, {"skip_download": True, "extract_flat": False})) as ydl:
+        with GuardedYoutubeDL(_ydl_opts(platform, {"skip_download": True, "extract_flat": False})) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:  # noqa: BLE001 - yt-dlp raises many types
         raise _friendly_ydl_error(exc) from exc
@@ -145,10 +147,32 @@ def _platforms():
     return PLATFORMS
 
 
+def _format_selector(kind: str, requested_height: int | None) -> str:
+    height = min(requested_height or settings.max_video_height, settings.max_video_height)
+    if kind == "audio":
+        return f"bestaudio/b[height<={min(height, 480)}]"
+    # yt-dlp probes separate HLS inputs before invoking its restricted merger.
+    # Use native HLS only for combined downloads to keep all fetching guarded.
+    video = f"bv[height<={height}][protocol!^=m3u8]"
+    audio = "ba[protocol!^=m3u8]"
+    combined = f"b[height<={height}]"
+    return f"{video}[ext=mp4]+{audio}[ext=m4a]/{combined}[ext=mp4]/{video}+{audio}/{combined}"
+
+
+def _direct_media_type(content_type: str) -> bool:
+    return not content_type or content_type.startswith(("video/", "audio/")) or content_type in (
+        "application/octet-stream", "binary/octet-stream",
+    )
+
+
 def _inspect_direct(url: str) -> dict:
     try:
-        with httpx.Client(timeout=15, headers={"User-Agent": USER_AGENT}) as client:
-            resp = open_stream(client, url, "GET")
+        with httpx.Client(timeout=15, trust_env=False, headers={"User-Agent": USER_AGENT}) as client:
+            resp = open_stream(client, url, "HEAD")
+            if resp.status_code in (403, 405, 501):
+                # Some file hosts authorize GET only, including method-bound signed URLs.
+                resp.close()
+                resp = open_stream(client, url, "GET")
             try:
                 if resp.status_code >= 400:
                     raise MediaError(f"The server hosting this file responded with an error ({resp.status_code}).")
@@ -160,7 +184,7 @@ def _inspect_direct(url: str) -> dict:
         raise MediaError(str(exc), 400) from exc
     except httpx.HTTPError as exc:
         raise MediaError("The file could not be reached.") from exc
-    if ctype and not (ctype.startswith(("video/", "audio/")) or ctype in ("application/octet-stream", "binary/octet-stream")):
+    if not _direct_media_type(ctype):
         raise MediaError("This link doesn't point to an audio or video file.")
     if size and size > settings.max_download_mb * MB:
         raise MediaError(f"This file is larger than the {settings.max_download_mb} MB limit.", 413)
@@ -169,7 +193,7 @@ def _inspect_direct(url: str) -> dict:
         "platform": {"id": "direct", "name": "Direct media link"},
         "policy": decide(None, None),
         "info": {"title": name, "duration": None, "thumbnail": None, "uploader": urlsplit(url).hostname, "license": None, "webpage_url": url, "is_live": False},
-        "formats": {"heights": [], "audio": False, "direct": {"content_type": ctype or None, "size": size}},
+        "formats": {"heights": [], "audio": _ffmpeg() is not None, "direct": {"content_type": ctype or None, "size": size}},
     }
 
 
@@ -183,6 +207,8 @@ class Job:
     url: str
     kind: str  # video | audio
     height: int | None
+    attest: bool = False
+    max_bytes: int | None = None
     status: str = "queued"  # queued | downloading | processing | ready | error | cancelled
     progress: float | None = 0.0
     downloaded_bytes: int = 0
@@ -195,10 +221,18 @@ class Job:
     workdir: Path | None = None
     created: float = field(default_factory=time.time)
     cancel: threading.Event = field(default_factory=threading.Event)
-    delivered: bool = False
+
+    @property
+    def byte_limit(self) -> int:
+        server_limit = settings.max_download_mb * MB
+        return min(server_limit, self.max_bytes) if self.max_bytes is not None else server_limit
 
     def public(self) -> dict:
-        size = self.path.stat().st_size if self.path and self.path.exists() else None
+        path = self.path
+        try:
+            size = path.stat().st_size if path else None
+        except FileNotFoundError:
+            size = None
         return {
             "id": self.id,
             "status": self.status,
@@ -210,6 +244,7 @@ class Job:
             "error": self.error,
             "filename": self.filename,
             "size": size,
+            "range_download": True,
         }
 
 
@@ -223,12 +258,20 @@ class JobManager:
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(settings.max_concurrent_downloads)
 
-    def create(self, owner: str, url: str, kind: str, height: int | None) -> Job:
+    def create(
+        self, owner: str, url: str, kind: str, height: int | None, attest: bool = False,
+        max_bytes: int | None = None,
+    ) -> Job:
+        url = normalize_url(url)
         with self.lock:
-            active = sum(1 for j in self.jobs.values() if j.owner == owner and j.status in ("queued", "downloading", "processing"))
-            if active >= settings.max_jobs_per_ip:
+            active = [j for j in self.jobs.values() if j.status in ("queued", "downloading", "processing")]
+            if sum(j.owner == owner for j in active) >= settings.max_jobs_per_ip:
                 raise MediaError("You already have downloads in progress. Wait for them to finish or cancel one.", 429)
-            job = Job(id=uuid.uuid4().hex, owner=owner, url=url, kind=kind, height=height)
+            if len(active) >= settings.max_concurrent_downloads + 4 or sum(
+                job.status in ("queued", "downloading", "processing", "ready") for job in self.jobs.values()
+            ) >= settings.max_concurrent_downloads + 5:
+                raise MediaError("The media server is busy. Please try again shortly.", 503)
+            job = Job(id=uuid.uuid4().hex, owner=owner, url=url, kind=kind, height=height, attest=attest, max_bytes=max_bytes)
             self.jobs[job.id] = job
         threading.Thread(target=self._run, args=(job,), daemon=True, name=f"media-{job.id[:8]}").start()
         return job
@@ -253,12 +296,10 @@ class JobManager:
     def sweep(self) -> int:
         """Deletes expired jobs and their files. Returns the number removed."""
         now = time.time()
-        expired = [j.id for j in list(self.jobs.values()) if now - j.created > settings.job_ttl]
+        with self.lock:
+            expired = [j.id for j in self.jobs.values() if now - j.created > settings.job_ttl]
         for jid in expired:
-            job = self.get(jid)
-            if job:
-                job.cancel.set()
-            self.remove(jid)
+            self.cancel(jid)
         return len(expired)
 
     # ---------------------------------------------------------- worker
@@ -280,6 +321,8 @@ class JobManager:
                 self._download_ydl(job, platform, deadline)
             if job.cancel.is_set():
                 raise Cancelled()
+            if job.path and job.path.stat().st_size > job.byte_limit:
+                raise MediaError("The output exceeds the media size limit.", 413)
             job.status = "ready"
             job.progress = 1.0
         except Cancelled:
@@ -305,6 +348,21 @@ class JobManager:
 
     def _download_ydl(self, job: Job, platform: Platform, deadline: float) -> None:
         import yt_dlp
+        from ..security.extractor import GuardedYoutubeDL
+
+        try:
+            validate_url(job.url)
+        except UnsafeURLError as exc:
+            raise MediaError(str(exc), 400) from exc
+
+        def match_filter(info: dict, *, incomplete: bool = False) -> str | None:
+            reason = _match_filter(info, incomplete=incomplete)
+            if reason or incomplete:
+                return reason
+            policy = decide(platform, info)
+            if policy["status"] == "blocked" or (policy["status"] == "attestation" and not job.attest):
+                raise MediaError(policy["reason"], 403)
+            return None
 
         def hook(d: dict) -> None:
             if job.cancel.is_set() or time.time() > deadline:
@@ -314,6 +372,8 @@ class JobManager:
             if d.get("status") == "downloading":
                 total = d.get("total_bytes") or d.get("total_bytes_estimate")
                 job.downloaded_bytes = int(d.get("downloaded_bytes") or 0)
+                if job.downloaded_bytes > job.byte_limit:
+                    raise MediaError("The selected media exceeds the download size limit.", 413)
                 job.total_bytes = int(total) if total else None
                 job.progress = (job.downloaded_bytes / total) if total else None
                 job.speed = d.get("speed")
@@ -329,50 +389,38 @@ class JobManager:
                 job.status = "processing"
                 job.progress = None
 
-        h = job.height or settings.max_video_height
-        if job.kind == "audio":
-            # Prefer an audio-only stream; otherwise the smallest reasonable rendition
-            # (the audio is extracted from it afterwards).
-            fmt = "bestaudio/b[height<=?360]/b[height<=?480]/worst"
-            post = []
-            extra = {}
-        else:
-            # "<=?" also accepts formats with unknown height. DRM formats are
-            # never downloaded: yt-dlp refuses them and inspect() rejects DRM-only media.
-            fmt = f"bv*[height<=?{h}][ext=mp4]+ba[ext=m4a]/bv*[height<=?{h}]+ba/b[height<=?{h}]/b"
-            post = []
-            extra = {"merge_output_format": "mp4", "remux_video": "mp4"}
         opts = _ydl_opts(
             platform,
             {
-                "format": fmt,
+                "format": _format_selector(job.kind, job.height),
+                "max_filesize": job.byte_limit,
                 "outtmpl": {"default": str(job.workdir / "media.%(ext)s")},
                 "paths": {"home": str(job.workdir), "temp": str(job.workdir)},
                 "progress_hooks": [hook],
                 "postprocessor_hooks": [pp_hook],
-                "postprocessors": post,
-                "match_filter": _match_filter,
-                **extra,
+                "match_filter": match_filter,
+                "merge_output_format": "mp4" if job.kind == "video" else None,
             },
         )
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
+            with GuardedYoutubeDL(opts) as ydl:
                 info = ydl.extract_info(job.url, download=True)
         except yt_dlp.utils.DownloadCancelled as exc:
             if job.error:
                 raise MediaError(job.error, 504) from exc
             raise Cancelled() from exc
-        policy = decide(platform, info)
-        if policy["status"] == "blocked":  # re-checked on the actual item, not trusted from the client
-            raise MediaError(policy["reason"], 403)
         produced = [p for p in job.workdir.iterdir() if p.is_file() and p.name.startswith("media.") and not p.name.endswith((".part", ".ytdl"))]
         if not produced:
             # yt-dlp silently skips files above max_filesize.
             raise MediaError(
-                f"No file was downloaded. The selected version is probably larger than the {settings.max_download_mb} MB limit — try a lower quality.",
+                "No file was downloaded. The selected version may exceed the size limit. Try a lower quality.",
                 413,
             )
-        path = max(produced, key=lambda p: p.stat().st_size)
+        if len(produced) != 1:
+            raise MediaError("The video and audio streams could not be merged.")
+        path = produced[0]
+        if path.stat().st_size > job.byte_limit:
+            raise MediaError("The selected media exceeds the download size limit.", 413)
         job.status, job.progress = "processing", None
         path = _postprocess(path, job.kind, job.cancel, deadline)
         title = sanitize_filename(str((info or {}).get("title") or "video"), "video")[:120]
@@ -380,16 +428,19 @@ class JobManager:
         job.filename = f"{title}{path.suffix}"
 
     def _download_direct(self, job: Job, deadline: float) -> None:
-        limit = settings.max_download_mb * MB
+        limit = job.byte_limit
         try:
-            with httpx.Client(timeout=httpx.Timeout(30, read=60), headers={"User-Agent": USER_AGENT}) as client:
+            with httpx.Client(timeout=httpx.Timeout(30, read=60), trust_env=False, headers={"User-Agent": USER_AGENT}) as client:
                 resp = open_stream(client, job.url, "GET")
                 try:
                     if resp.status_code >= 400:
                         raise MediaError(f"The file server responded with an error ({resp.status_code}).")
+                    ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+                    if not _direct_media_type(ctype):
+                        raise MediaError("This link doesn't point to an audio or video file.")
                     total = int(resp.headers["content-length"]) if resp.headers.get("content-length", "").isdigit() else None
                     if total and total > limit:
-                        raise MediaError(f"This file is larger than the {settings.max_download_mb} MB limit.", 413)
+                        raise MediaError("This file exceeds the download size limit.", 413)
                     job.total_bytes = total
                     name = sanitize_filename(unquote(urlsplit(str(resp.url)).path.rsplit("/", 1)[-1]), "media")
                     ext = Path(name).suffix.lower() if Path(name).suffix.lower() in (".mp4", ".m4v", ".webm", ".mov", ".mkv", ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".ogv", ".flac", ".opus") else ".bin"
@@ -404,7 +455,7 @@ class JobManager:
                             fh.write(chunk)
                             job.downloaded_bytes += len(chunk)
                             if job.downloaded_bytes > limit:
-                                raise MediaError(f"This file is larger than the {settings.max_download_mb} MB limit.", 413)
+                                raise MediaError("This file exceeds the download size limit.", 413)
                             job.progress = job.downloaded_bytes / total if total else None
                             elapsed = max(time.time() - start, 0.001)
                             job.speed = job.downloaded_bytes / elapsed
@@ -415,6 +466,11 @@ class JobManager:
         except httpx.HTTPError as exc:
             raise MediaError("The download was interrupted by a network error.") from exc
         _verify_media_file(dest)
+        if job.kind == "audio":
+            job.status, job.progress = "processing", None
+            job.path = _postprocess(dest, "audio", job.cancel, deadline)
+            job.filename = f"{Path(name).stem}.mp3"
+            return
         job.path = dest
         job.filename = name if Path(name).suffix else f"{name}{ext}"
 
@@ -434,31 +490,33 @@ def _postprocess(src: Path, kind: str, cancel: threading.Event, deadline: float)
     """Audio -> MP3; video -> MP4 (stream copy, no re-encode). Uses the sandboxed runner."""
     from .sandbox import ConversionError, run
 
-    if kind == "video" and src.suffix.lower() == ".mp4":
-        return src
     ff = _ffmpeg()
     if not ff:
-        if kind == "audio":
-            raise MediaError("Audio extraction needs FFmpeg, which is not installed on this server.", 503)
-        return src  # keep the original container
+        raise MediaError("FFmpeg is unavailable on the processing server.", 503)
     if cancel.is_set():
         raise Cancelled()
-    remaining = max(30, int(deadline - time.time()))
+    remaining = int(deadline - time.time())
+    if remaining <= 0:
+        raise MediaError("The download took too long and was stopped.", 504)
     if kind == "audio":
         dst = src.with_name("output.mp3")
-        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k", "-y", str(dst)]
+        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", str(src), "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k", "-y", str(dst)]
     else:
         dst = src.with_name("output.mp4")
-        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(src), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart", "-y", str(dst)]
+        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart", "-f", "mp4", "-y", str(dst)]
     try:
-        result = run(args, cwd=src.parent, timeout=min(remaining, 900), mem_mb=2048, fsize_mb=settings.max_download_mb + 50)
+        result = run(args, cwd=src.parent, timeout=min(remaining, 900), mem_mb=1024, fsize_mb=settings.max_download_mb, cancel=cancel)
     except ConversionError as exc:
+        if cancel.is_set():
+            raise Cancelled() from exc
         raise MediaError(str(exc), exc.status) from exc
     if result.returncode != 0 or not dst.exists() or dst.stat().st_size == 0:
         dst.unlink(missing_ok=True)
         if kind == "audio":
             raise MediaError("This media has no audio track that could be extracted.")
-        return src  # codecs can't be stored in MP4 without re-encoding: deliver the original
+        raise MediaError("FFmpeg could not package this video as MP4. Try another quality.")
+    if dst.stat().st_size > settings.max_download_mb * MB:
+        raise MediaError(f"The output exceeds the {settings.max_download_mb} MB limit.", 413)
     src.unlink(missing_ok=True)
     return dst
 
@@ -477,8 +535,9 @@ def _verify_media_file(path: Path) -> None:
     """Very small sniff to make sure a 'direct media' link really was media."""
     with path.open("rb") as fh:
         head = fh.read(16)
-    signatures = (b"ID3", b"RIFF", b"OggS", b"fLaC", b"\x1a\x45\xdf\xa3")
-    if head[4:8] == b"ftyp" or head.startswith(signatures) or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
+    signatures = (b"ID3", b"OggS", b"fLaC", b"\x1a\x45\xdf\xa3")
+    riff_media = head.startswith(b"RIFF") and head[8:12] in (b"WAVE", b"AVI ")
+    if riff_media or head[4:8] == b"ftyp" or head.startswith(signatures) or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
         return
     path.unlink(missing_ok=True)
     raise MediaError("The downloaded file is not a recognised audio or video format.")

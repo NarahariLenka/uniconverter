@@ -49,6 +49,11 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.3.0"
+    }
   }
 }

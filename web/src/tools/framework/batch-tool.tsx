@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ComponentType } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
 import { formatBytes, uid, cn } from "@/lib/utils";
 import { markUsed } from "@/lib/store";
-import { Dropzone } from "./dropzone";
+import { Dropzone, type DropzoneProps } from "./dropzone";
 import { Fields, defaultsOf } from "./fields";
 import { FileThumb, Modal, BlobPreview } from "./preview";
 import { Results } from "./results";
@@ -22,7 +22,7 @@ interface Item {
 }
 type ItemState = { state: "queued" | "running" | "done" | "error"; progress: number | null; label?: string; error?: string };
 
-export function BatchTool({ slug, config: c }: { slug: string; config: BatchConfig }) {
+export function BatchTool({ slug, config: c, Input = Dropzone }: { slug: string; config: BatchConfig; Input?: ComponentType<DropzoneProps> }) {
   const [items, setItems] = useState<Item[]>([]);
   const [opts, setOpts] = useState<Opts>(() => defaultsOf(c.fields));
   const [phase, setPhase] = useState<"idle" | "running" | "done">("idle");
@@ -161,7 +161,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
       {c.notice}
 
       {items.length === 0 ? (
-        <Dropzone
+        <Input
           accept={c.accept}
           acceptAttr={c.acceptAttr}
           acceptLabel={c.acceptLabel ?? ""}
@@ -210,7 +210,7 @@ export function BatchTool({ slug, config: c }: { slug: string; config: BatchConf
               </SortableContext>
             </DndContext>
             {c.multiple && items.length < maxFiles && !running && (
-              <Dropzone
+              <Input
                 compact
                 accept={c.accept}
                 acceptAttr={c.acceptAttr}
