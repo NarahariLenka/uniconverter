@@ -68,6 +68,16 @@ MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 200_000
 
 
 class _Handler(BaseHTTPRequestHandler):
+    def do_HEAD(self):  # noqa: N802
+        if self.path == "/clip.mp4":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(MP4)))
+            self.end_headers()
+        else:
+            self.send_response(405)
+            self.end_headers()
+
     def do_GET(self):  # noqa: N802
         if self.path == "/slow.mp4":
             self.send_response(200)

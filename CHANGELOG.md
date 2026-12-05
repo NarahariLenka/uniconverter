@@ -8,6 +8,7 @@
 - Pinned direct media fetches to validated addresses at every redirect.
 - Restricted yt-dlp egress to validated HTTP(S) and FFmpeg to local inputs.
 - Added retriable range transfers for large media and explicit job cleanup.
+- Inspect direct links with a metadata-only request when the source supports it.
 - Updated the vulnerable transitive image parser and matcher dependencies. The
   web package now declares Node 22 as its minimum.
 

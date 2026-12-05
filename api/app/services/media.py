@@ -168,7 +168,11 @@ def _direct_media_type(content_type: str) -> bool:
 def _inspect_direct(url: str) -> dict:
     try:
         with httpx.Client(timeout=15, trust_env=False, headers={"User-Agent": USER_AGENT}) as client:
-            resp = open_stream(client, url, "GET")
+            resp = open_stream(client, url, "HEAD")
+            if resp.status_code in (403, 405, 501):
+                # Some file hosts authorize GET only, including method-bound signed URLs.
+                resp.close()
+                resp = open_stream(client, url, "GET")
             try:
                 if resp.status_code >= 400:
                     raise MediaError(f"The server hosting this file responded with an error ({resp.status_code}).")
