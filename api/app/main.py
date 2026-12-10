@@ -11,6 +11,7 @@ import importlib.util
 import logging
 import shutil
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -22,7 +23,7 @@ from .routers import convert, media as media_router
 from .services import media
 from .services.convert import soffice_binary
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 log = logging.getLogger("uniconvert")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -112,17 +113,27 @@ def _has(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
+def _package_version(name: str) -> str | None:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
 @app.get("/api/health")
 async def health():
     ffmpeg = bool(settings.ffmpeg_location or shutil.which("ffmpeg"))
     return {
         "version": __version__,
+        "engineVersions": {"ytdlp": _package_version("yt-dlp"), "ytdlpEjs": _package_version("yt-dlp-ejs")},
+        "runtime": {"deno": shutil.which("deno") is not None},
         "engines": {
             "libreoffice": soffice_binary() is not None,
             "pdf2docx": _has("pdf2docx"),
             "pdfplumber": _has("pdfplumber"),
             "ytdlp": _has("yt_dlp"),
             "ffmpeg": ffmpeg,
+            "ffprobe": shutil.which("ffprobe") is not None,
         },
         "limits": {"maxUploadMb": settings.max_upload_mb, "maxDownloadMb": settings.max_download_mb, "jobTtlSeconds": settings.job_ttl},
     }

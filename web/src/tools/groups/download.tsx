@@ -4,7 +4,7 @@ import { Link2, Search, Download, Square, ShieldCheck, ShieldAlert, ShieldX, Ext
 import { Button } from "@/components/ui/button";
 import { Badge, Progress, Skeleton, Callout } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
-import { apiJson, API_URL, downloadWithProgress } from "@/lib/api";
+import { apiJson, API_URL, downloadWithProgress, inspectMedia } from "@/lib/api";
 import { detectPlatform, parseUrl, SUPPORTED_PLATFORMS } from "@/lib/platforms";
 import { downloadBlob } from "@/lib/files";
 import { markUsed } from "@/lib/store";
@@ -62,11 +62,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
     abortRef.current = ac;
     setPhase("inspecting");
     try {
-      const res = await apiJson<Inspect>("/api/media/inspect", {
-        method: "POST",
-        body: JSON.stringify({ url: parsed.toString() }),
-        signal: ac.signal,
-      });
+      const res = await inspectMedia<Inspect>(parsed.href, ac.signal);
       if (ac.signal.aborted) return;
       setData(res);
       setChoice(res.formats.direct ? "best" : res.formats.heights.length ? String(res.formats.heights[0]) : res.formats.audio ? "audio" : "best");

@@ -1,5 +1,6 @@
 # UniConvert processing API
 # Works on Hugging Face Spaces (port 7860, uid 1000), Render, Koyeb, Fly.io or any Docker host.
+FROM denoland/deno:bin-2.9.9@sha256:74bca2de49326b26819757c96ba4f88a1dc38e4e63e02793a34891a5f5e704b9 AS javascript
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -25,12 +26,13 @@ RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin app
 WORKDIR /srv
 
 COPY requirements.txt .
-# yt-dlp is upgraded to the newest release on every build so that site
-# changes are picked up automatically by the scheduled rebuild (see
-# .github/workflows/maintenance.yml). Everything else stays pinned.
+# Build and deploy the same reviewed extractor and EJS versions.
 RUN pip install pip==26.3 \
  && pip install -r requirements.txt \
- && pip install --upgrade yt-dlp
+ && pip check
+
+COPY --from=javascript /deno /usr/local/bin/deno
+RUN deno --version
 
 COPY --chown=app:app app ./app
 

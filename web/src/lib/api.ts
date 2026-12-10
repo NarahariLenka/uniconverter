@@ -29,9 +29,9 @@ export function getCapabilities(force = false): Promise<Capabilities | null> {
 
 async function readError(status: number, text: string): Promise<ToolError> {
   try {
-    const j = JSON.parse(text) as { detail?: string | { msg?: string }[] };
+    const j = JSON.parse(text) as { detail?: string | { msg?: string }[]; code?: string };
     const d = typeof j.detail === "string" ? j.detail : j.detail?.[0]?.msg;
-    if (d) return new ToolError(d, status === 429 ? "rate-limited" : status === 413 ? "too-large" : "server");
+    if (d) return new ToolError(d, j.code ?? (status === 429 ? "rate-limited" : status === 413 ? "too-large" : "server"));
   } catch {
     /* not JSON */
   }
@@ -95,18 +95,33 @@ export function convertOnServer(
 export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_URL) throw new ToolError("The processing server is not configured for this deployment.", "no-backend");
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...(init.headers ?? {}) },
     });
+    text = await res.text();
   } catch (e) {
     if ((e as Error).name === "AbortError") throw new ToolError("Cancelled.", "cancelled");
-    throw new ToolError("Could not reach the processing server. It may be starting up. Try again in a minute.", "network");
+    if ((e as Error).name === "TimeoutError") throw new ToolError("The processing server did not respond in time. Try again.", "timeout");
+    throw new ToolError("A network error interrupted the connection to the processing server. Try again.", "network");
   }
-  const text = await res.text();
   if (!res.ok) throw await readError(res.status, text);
   return JSON.parse(text) as T;
+}
+
+export async function inspectMedia<T>(url: string, signal: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(120_000)]);
+  const request = { method: "POST", body: JSON.stringify({ url }), signal: timeout };
+  try {
+    return await apiJson<T>("/api/media/inspect", request);
+  } catch (error) {
+    if (timeout.aborted || !(error instanceof ToolError) || !["network", "source-network"].includes(error.code)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (timeout.aborted) throw error;
+    return apiJson<T>("/api/media/inspect", request);
+  }
 }
 
 /** Streams a download with progress into a Blob. */

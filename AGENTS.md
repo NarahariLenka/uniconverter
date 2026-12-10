@@ -48,7 +48,8 @@ Keep temporary files isolated and do not log user URLs, job IDs or credentials.
 
 Vercel builds `web/` on main. The Render Blueprint requires passing checks
 for Git-triggered deploys. The existing CI deploy hook also waits for both
-test jobs. Maintenance can refresh yt-dlp without changing source.
+test jobs. Dependabot proposes yt-dlp, EJS and Deno updates for review and
+Docker CI. Keep EJS bundled locally and remote components disabled.
 Verify real deployed revisions and engine availability after merging. The
 checked-in Free blueprint sets 20 MB uploads, 200 MB downloads, one concurrent
 download, and a 720p platform video cap. Render can sleep, restart, and lose

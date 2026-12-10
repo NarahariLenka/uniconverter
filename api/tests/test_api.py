@@ -11,7 +11,8 @@ def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
     body = r.json()
-    assert set(body["engines"]) == {"libreoffice", "pdf2docx", "pdfplumber", "ytdlp", "ffmpeg"}
+    assert set(body["engines"]) == {"libreoffice", "pdf2docx", "pdfplumber", "ytdlp", "ffmpeg", "ffprobe"}
+    assert body["engineVersions"]["ytdlp"]
     assert body["limits"]["maxUploadMb"] > 0
     assert r.headers["x-content-type-options"] == "nosniff"
 
