@@ -51,6 +51,16 @@ def test_bundled_ejs_matches_extractor_requirement():
     assert version("yt-dlp-ejs") in ejs_requirement.specifier
 
 
+def test_audio_selector_prefers_mp3_derivative_with_missing_video_codec():
+    formats = [
+        {"format_id": "audio", "ext": "mp3", "acodec": "mp3", "vcodec": None, "height": 0},
+        {"format_id": "video", "ext": "mp4", "acodec": None, "vcodec": None, "height": 360},
+    ]
+    with extractor.GuardedYoutubeDL({}) as ydl:
+        selector = ydl.build_format_selector(media._format_selector("audio", None))
+        assert list(ydl._select_formats(formats, selector)) == formats[:1]
+
+
 def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
