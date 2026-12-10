@@ -61,10 +61,13 @@ platform can return different results for other links.
 | TikTok | The application recognizes the platform. Production downloads remain unverified. |
 | Pinterest, Twitch, SoundCloud, Bandcamp | Platform pages are outside the extractor allowlist. A permitted direct file URL or a local file can still be used where compatible. |
 
-The Video Downloader and all eight URL-enabled audio and video tools identify
-recognized platforms and show hosted results based on tested media. If a link
-cannot be used, the tools offer a route to browser-based Upload File and link
-to official platform options where available.
+Paste a link to automatically check its metadata. In Video Downloader, choose
+an available format and quality, then select Download. In an audio or video
+tool, select Import Media to bring the file into the browser for processing.
+If a link fails, use the file upload or open the help section for official
+export options. YouTube watch, short, Shorts and Music links select the explicit
+video ID even when a playlist or Mix is attached. For a playlist-only link,
+open an individual video and paste its URL.
 
 For your own or authorized media, use the official export or download when
 available, then open the resulting file with a browser tool. Examples include

@@ -36,7 +36,6 @@ for (const slug of tools) {
     await page.reload();
     await page.getByRole("button", { name: "Paste URL", exact: true }).click();
     await page.getByLabel("Media URL").fill(`https://media.example.org/${filename}`);
-    await page.getByRole("button", { name: "Fetch Media" }).click();
     await expect(page.getByText(filename, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Import Media" })).toBeDisabled();
     await page.getByRole("checkbox", { name: /I own this media/ }).check();
@@ -52,10 +51,9 @@ test("media tool offers official export and upload after an inspection refusal",
   }));
   await openTool(page, "mp4-to-mp3");
   await page.getByRole("button", { name: "Paste URL", exact: true }).click();
-  await page.getByLabel("Media URL").fill("https://youtu.be/example");
-  await expect(page.getByText("YouTube. Hosted requests have been refused for some videos.")).toBeVisible();
-  await page.getByRole("button", { name: "Fetch Media" }).click();
+  await page.getByLabel("Media URL").fill("https://youtu.be/abcdefghijk");
   await expect(page.getByRole("alert").filter({ hasText: "The source website refused access from this server." })).toBeVisible();
+  await page.getByText("Media import help", { exact: true }).click();
   await expect(page.getByRole("link", { name: /YouTube Studio or Takeout/ })).toHaveAttribute("href", "https://support.google.com/youtube/answer/56100");
   await page.getByRole("button", { name: "Upload a file instead" }).click();
   await expect(page.getByRole("button", { name: "Upload File", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -63,19 +61,55 @@ test("media tool offers official export and upload after an inspection refusal",
   await expect(page.getByRole("button", { name: "Convert to MP3" })).toBeEnabled();
 });
 
-test("downloader distinguishes platform recognition from verified downloads", async ({ page }) => {
+test("downloader shows a source refusal with optional help and upload", async ({ page }) => {
   await page.route("**/api/media/inspect", (route) => route.fulfill({
     status: 401,
     json: { detail: "This platform requires authentication.", code: "authentication-required" },
   }));
   await openTool(page, "video-downloader");
   await page.getByRole("textbox", { name: "Video link" }).fill("https://vm.tiktok.com/example/");
-  await expect(page.getByText("TikTok. Hosted downloads remain unverified.")).toBeVisible();
-  await page.getByRole("button", { name: "Analyse" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This platform requires authentication." })).toBeVisible();
+  await expect(page.getByRole("link", { name: /creator-enabled Save video/ })).toBeHidden();
+  await page.getByText("Download help and permissions", { exact: true }).click();
   await expect(page.getByRole("link", { name: /creator-enabled Save video/ })).toBeVisible();
   await page.getByRole("link", { name: "Upload a file in Video Converter" }).click();
   await expect(page.getByRole("button", { name: "Upload File", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("automatically inspects one canonical video, supports cancellation, and waits for download", async ({ page }) => {
+  const urls: string[] = [];
+  let jobs = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/media/inspect", async (route) => {
+    urls.push(route.request().postDataJSON().url);
+    if (urls.length === 1) await pending;
+    await route.fulfill({ json: {
+      ...downloaderInspection("Authorized video"),
+      formats: { direct: null, heights: [480, 240], audio: true },
+    } }).catch(() => {});
+  });
+  await page.route("**/api/media/jobs", (route) => {
+    jobs++;
+    return route.abort();
+  });
+  await openTool(page, "video-downloader");
+  const input = page.getByRole("textbox", { name: "Video link" });
+  await input.fill("https://www.youtube.com/playlist?list=RDabcdefghijk");
+  await expect(page.getByText("Open a video in the playlist and paste its video link.")).toBeVisible();
+  expect(urls).toHaveLength(0);
+  await input.fill("https://music.youtube.com/watch?v=abcdefghijk&list=RDabcdefghijk&si=tracking");
+  await expect.poll(() => urls.length).toBe(1);
+  await page.getByRole("button", { name: "Cancel analysis" }).click();
+  await page.getByRole("button", { name: "Retry analysis" }).click();
+  release();
+  await expect(page.getByRole("heading", { name: "Authorized video" })).toBeVisible();
+  await input.fill("https://youtu.be/abcdefghijk?si=other");
+  await expect(page.getByRole("heading", { name: "Authorized video" })).toBeVisible();
+  await page.getByRole("radio", { name: /480p/ }).check();
+  await expect(page.getByRole("radio", { name: /720p/ })).toHaveCount(0);
+  expect(urls).toEqual(Array(2).fill("https://www.youtube.com/watch?v=abcdefghijk"));
+  expect(jobs).toBe(0);
 });
 
 test("editing the downloader URL discards delayed inspection results", async ({ page }) => {
@@ -96,10 +130,8 @@ test("editing the downloader URL discards delayed inspection results", async ({ 
   await openTool(page, "video-downloader");
   const input = page.getByRole("textbox", { name: "Video link" });
   await input.fill(first);
-  await page.getByRole("button", { name: "Analyse" }).click();
   await waitForFirst;
   await input.fill(second);
-  await page.getByRole("button", { name: "Analyse" }).click();
   await expect(page.getByRole("heading", { name: "Second clip" })).toBeVisible();
   releaseFirst();
   await expect(page.getByRole("heading", { name: "First clip" })).toHaveCount(0);
@@ -111,7 +143,6 @@ test("pasting a replacement downloader URL clears the previous result", async ({
   await openTool(page, "video-downloader");
   const input = page.getByRole("textbox", { name: "Video link" });
   await input.fill("https://media.example.org/old.mp4");
-  await page.getByRole("button", { name: "Analyse" }).click();
   await expect(page.getByRole("heading", { name: "Old clip" })).toBeVisible();
   const replacement = "https://media.example.org/new.mp4";
   await page.evaluate((url) => navigator.clipboard.writeText(url), replacement);
@@ -149,8 +180,7 @@ test("a large download retries an interrupted byte range and assembles the resul
   });
   await openTool(page, "video-downloader");
   await page.getByRole("textbox", { name: "Video link" }).fill("https://media.example.org/clip.mp4");
-  await page.getByRole("button", { name: "Analyse" }).click();
-  await page.getByRole("checkbox", { name: /I confirm/ }).check();
+  await page.getByRole("checkbox", { name: /I own this media/ }).check();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download", exact: true }).click();
   const file = await (await download).createReadStream();
@@ -186,7 +216,6 @@ for (const slug of tools) {
     await openTool(page, slug);
     await page.getByRole("button", { name: "Paste URL", exact: true }).click();
     await page.getByLabel("Media URL").fill(realSource!);
-    await page.getByRole("button", { name: "Fetch Media" }).click();
     await page.getByRole("checkbox", { name: /I own this media/ }).check();
     await page.getByRole("button", { name: "Import Media" }).click();
     const action = page.getByRole("button", { name: actions[slug], exact: true });
