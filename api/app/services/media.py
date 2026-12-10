@@ -133,6 +133,8 @@ def _friendly_ydl_error(exc: Exception) -> MediaError:
         return MediaError("The media site took too long to respond.", 504, "timeout")
     if not isinstance(exc, (DownloadError, ExtractorError, TransportError)):
         return MediaError("The processing server encountered an unexpected media error.", 500, "unexpected-backend-error")
+    if "attempting impersonation" in low and "impersonate targets are available" in low:
+        return MediaError("This source requires a browser connection that UniConvert's secure media fetcher does not support. Try another authorized source.", 502, "source-transport-unsupported")
     if any(token in low for token in ("sign in", "login required", "log in", "private video", "private account", "use --cookies")):
         return MediaError("This media requires signing in or is private. UniConvert can access public media.", 401, "authentication-required")
     if "drm" in low:

@@ -37,6 +37,8 @@ may refuse an otherwise public link or require authentication. If a URL
 cannot be imported, the eight browser tools can still process a file you
 already have permission to use. YouTube downloads require a Creative Commons
 license indicated by the source metadata.
+Some Dailymotion links require browser impersonation, which the guarded
+outbound transport does not support.
 
 Legend: ✅ implemented **and verified by an automated test that checks the output file** · ☑️ implemented, verified manually or by build/unit level only · ⚠️ implemented with a documented limitation.
 "Runs in" — 🖥 the user's browser, ☁️ the processing API.

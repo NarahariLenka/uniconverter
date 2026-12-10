@@ -29,6 +29,15 @@ def test_extractor_human_verification_is_classified_as_source_restriction():
     assert error.upstream_status is None
 
 
+def test_extractor_browser_impersonation_requirement_reports_transport_limitation():
+    error = media._friendly_ydl_error(DownloadError(
+        "ERROR: [dailymotion] The extractor is attempting impersonation, "
+        "but none of these impersonate targets are available: firefox."
+    ))
+    assert error.code == "source-transport-unsupported"
+    assert error.upstream_status is None
+
+
 def test_extractor_uses_only_local_deno_components():
     with extractor.GuardedYoutubeDL({"js_runtimes": {"node": {}}, "remote_components": {"ejs:npm"}}) as ydl:
         assert ydl.params["js_runtimes"] == {"deno": {}}
