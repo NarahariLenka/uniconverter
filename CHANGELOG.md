@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Let Video Downloader users select 128, 192 or 256 kbps MP3 output and estimate its size when duration is known.
+- Hide the MP4 choice when inspection finds no resolution within the server limits.
+
 - Media inspection reports source access denials separately from DNS, TLS, network and extraction failures.
 - Direct media inspection uses a one-byte range when a source requires GET for metadata.
 - Recognize TikTok short links through the guarded extractor and include video-only formats.

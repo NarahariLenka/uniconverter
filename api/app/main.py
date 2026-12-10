@@ -23,7 +23,7 @@ from .routers import convert, media as media_router
 from .services import media
 from .services.convert import soffice_binary
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 log = logging.getLogger("uniconvert")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)

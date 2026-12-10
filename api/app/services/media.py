@@ -185,14 +185,15 @@ def inspect(url: str) -> dict:
     if info.get("_type") in ("playlist", "multi_video") or info.get("entries"):
         raise MediaError("Playlists and multi-video posts aren't supported. Paste the link to a single video.")
 
-    formats = [f for f in (info.get("formats") or []) if not f.get("has_drm")]
-    if info.get("formats") and not formats:
+    extracted_formats = info.get("formats") or ([info] if info.get("url") else [])
+    formats = [f for f in extracted_formats if not f.get("has_drm")]
+    if extracted_formats and not formats:
         raise MediaError("This media is protected by DRM and cannot be downloaded.", 403)
     heights = sorted(
         {int(f["height"]) for f in formats if f.get("vcodec") not in (None, "none") and f.get("height") and int(f["height"]) <= settings.max_video_height},
         reverse=True,
     )
-    has_audio = any(f.get("acodec") not in (None, "none") for f in formats) or not formats
+    has_audio = any(f.get("acodec") not in (None, "none") for f in formats)
     duration = info.get("duration")
     thumb = info.get("thumbnail")
     return {
@@ -304,6 +305,7 @@ class Job:
     height: int | None
     attest: bool = False
     max_bytes: int | None = None
+    audio_bitrate: int = 192
     status: str = "queued"  # queued | downloading | processing | ready | error | cancelled
     progress: float | None = 0.0
     downloaded_bytes: int = 0
@@ -357,7 +359,7 @@ class JobManager:
 
     def create(
         self, owner: str, url: str, kind: str, height: int | None, attest: bool = False,
-        max_bytes: int | None = None,
+        max_bytes: int | None = None, *, audio_bitrate: int = 192,
     ) -> Job:
         url = normalize_url(url)
         with self.lock:
@@ -368,7 +370,8 @@ class JobManager:
                 job.status in ("queued", "downloading", "processing", "ready") for job in self.jobs.values()
             ) >= settings.max_concurrent_downloads + 5:
                 raise MediaError("The media server is busy. Please try again shortly.", 503)
-            job = Job(id=uuid.uuid4().hex, owner=owner, url=url, kind=kind, height=height, attest=attest, max_bytes=max_bytes)
+            job = Job(id=uuid.uuid4().hex, owner=owner, url=url, kind=kind, height=height,
+                      attest=attest, max_bytes=max_bytes, audio_bitrate=audio_bitrate)
             self.jobs[job.id] = job
         threading.Thread(target=self._run, args=(job,), daemon=True, name=f"media-{job.id[:8]}").start()
         return job
@@ -521,7 +524,7 @@ class JobManager:
         if path.stat().st_size > job.byte_limit:
             raise MediaError("The selected media exceeds the download size limit.", 413)
         job.status, job.progress = "processing", None
-        path = _postprocess(path, job.kind, job.cancel, deadline)
+        path = _postprocess(path, job.kind, job.cancel, deadline, audio_bitrate=job.audio_bitrate)
         title = sanitize_filename(str((info or {}).get("title") or "video"), "video")[:120]
         job.path = path
         job.filename = f"{title}{path.suffix}"
@@ -565,7 +568,7 @@ class JobManager:
         _verify_media_file(dest)
         if job.kind == "audio":
             job.status, job.progress = "processing", None
-            job.path = _postprocess(dest, "audio", job.cancel, deadline)
+            job.path = _postprocess(dest, "audio", job.cancel, deadline, audio_bitrate=job.audio_bitrate)
             job.filename = f"{Path(name).stem}.mp3"
             return
         job.path = dest
@@ -583,7 +586,7 @@ def _ffmpeg() -> str | None:
     return shutil.which("ffmpeg")
 
 
-def _postprocess(src: Path, kind: str, cancel: threading.Event, deadline: float) -> Path:
+def _postprocess(src: Path, kind: str, cancel: threading.Event, deadline: float, *, audio_bitrate: int = 192) -> Path:
     """Audio -> MP3; video -> MP4 (stream copy, no re-encode). Uses the sandboxed runner."""
     from .sandbox import ConversionError, run
 
@@ -597,7 +600,7 @@ def _postprocess(src: Path, kind: str, cancel: threading.Event, deadline: float)
         raise MediaError("The download took too long and was stopped.", 504)
     if kind == "audio":
         dst = src.with_name("output.mp3")
-        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", str(src), "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k", "-y", str(dst)]
+        args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", str(src), "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", f"{audio_bitrate}k", "-y", str(dst)]
     else:
         dst = src.with_name("output.mp4")
         args = [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart", "-f", "mp4", "-y", str(dst)]

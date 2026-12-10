@@ -40,6 +40,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
   const [data, setData] = useState<Inspect | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<string>("best");
+  const [audioBitrate, setAudioBitrate] = useState(192);
   const [attest, setAttest] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [transfer, setTransfer] = useState<{ received: number; total: number } | null>(null);
@@ -90,7 +91,10 @@ export default function DownloadGroup({ slug }: { slug: string }) {
       const kind = choice === "audio" ? "audio" : "video";
       const created = await apiJson<{ id: string }>("/api/media/jobs", {
         method: "POST",
-        body: JSON.stringify({ url, kind, height: kind === "video" && choice !== "best" ? Number(choice) : null, attest }),
+        body: JSON.stringify({
+          url, kind, height: kind === "video" && choice !== "best" ? Number(choice) : null,
+          attest, audio_bitrate: kind === "audio" ? audioBitrate : undefined,
+        }),
         signal: AbortSignal.timeout(120_000),
       });
       jobId = created.id;
@@ -150,6 +154,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
   };
 
   const blocked = data?.policy.status === "blocked";
+  const hasOutput = !!data && (!!data.formats.direct || data.formats.heights.length > 0 || data.formats.audio);
   const needsAttest = data?.policy.status === "attestation";
   const busy = phase === "server" || phase === "transfer";
 
@@ -271,7 +276,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
 
             {!blocked && (
               <div className="mt-5 space-y-4">
-                {(data.formats.heights.length > 0 || data.formats.audio) && (
+                {hasOutput ? (
                   <fieldset disabled={busy}>
                     <legend className="mb-2 text-[13px] font-medium text-ink-2">Format & quality</legend>
                     <div className="flex flex-wrap gap-2">
@@ -280,11 +285,6 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                           MP4 · {h}p
                         </ChoiceChip>
                       ))}
-                      {data.formats.heights.length === 0 && !data.formats.direct && (
-                        <ChoiceChip checked={choice === "best"} onSelect={() => setChoice("best")} icon={<Film className="size-3.5" aria-hidden="true" />}>
-                          MP4 · best available
-                        </ChoiceChip>
-                      )}
                       {data.formats.direct && (
                         <ChoiceChip checked={choice === "best"} onSelect={() => setChoice("best")} icon={<Download className="size-3.5" aria-hidden="true" />}>
                           Original file
@@ -296,8 +296,17 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                         </ChoiceChip>
                       )}
                     </div>
+                    {choice === "audio" && (
+                      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                        MP3 bitrate
+                        <select value={audioBitrate} onChange={(event) => setAudioBitrate(Number(event.target.value))} className="rounded-md border border-line bg-surface px-2 py-1">
+                          {[128, 192, 256].map((bitrate) => <option key={bitrate} value={bitrate}>{bitrate} kbps</option>)}
+                        </select>
+                        {data.info.duration ? <span className="text-muted">About {formatBytes(data.info.duration * audioBitrate * 125)}</span> : null}
+                      </label>
+                    )}
                   </fieldset>
-                )}
+                ) : <p className="text-sm text-muted">This source has no downloadable format within the server’s quality limits.</p>}
 
                 {needsAttest && (
                   <label className="flex cursor-pointer items-start gap-3 rounded-md border border-line bg-surface-2/60 p-4 text-[13.5px] text-ink-2">
@@ -344,7 +353,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                     </Button>
                   </div>
                 ) : (
-                  <Button variant="brand" size="lg" onClick={start} disabled={(needsAttest && !attest) || data.info.is_live}>
+                  <Button variant="brand" size="lg" onClick={start} disabled={!hasOutput || (needsAttest && !attest) || data.info.is_live}>
                     <Download className="size-4" aria-hidden="true" /> Download
                   </Button>
                 )}
