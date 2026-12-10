@@ -236,7 +236,8 @@ def _platforms():
 def _format_selector(kind: str, requested_height: int | None) -> str:
     height = min(requested_height or settings.max_video_height, settings.max_video_height)
     if kind == "audio":
-        return f"bestaudio/b[height<={min(height, 480)}]"
+        # Some extractors leave vcodec unset on an explicitly audio-only MP3.
+        return f"bestaudio/b*[ext=mp3][acodec=mp3][height=0]/b[height<={min(height, 480)}]"
     # yt-dlp probes separate HLS inputs before invoking its restricted merger.
     # Use native HLS only for combined downloads to keep all fetching guarded.
     video = f"bv[height<={height}][protocol!^=m3u8]"
