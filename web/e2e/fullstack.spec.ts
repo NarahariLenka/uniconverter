@@ -127,12 +127,13 @@ test("pdf-to-excel: clear message when no tables exist", async ({ page }) => {
 test("downloader: YouTube non-CC video is refused with official alternatives", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await expect(page.getByText("YouTube", { exact: true })).toBeVisible();
+  await expect(page.getByText("YouTube. Hosted requests have been refused for some videos.")).toBeVisible();
   await page.getByRole("button", { name: "Analyse" }).click();
   // Cloud IPs are sometimes blocked by YouTube; either outcome must be honest and offer no download.
   const refused = page.getByText("Download not available for this video");
-  const blockedByPlatform = page.getByRole("alert").filter({ hasText: /refusing requests|sign|unavailable|could not be retrieved/i });
+  const blockedByPlatform = page.getByRole("alert").filter({ hasText: /refus|sign|verification|unavailable|could not be retrieved|restrict|too many requests/i });
   await expect(refused.or(blockedByPlatform).first()).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByRole("link", { name: /YouTube Studio or Takeout/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Download$/ })).toHaveCount(0);
 });
 
