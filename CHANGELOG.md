@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- API 1.1.7 bounds concurrent media inspection on both the inspection and job-creation endpoints. Timed-out requests retain their worker slot until the inspection finishes, and excess requests receive a retryable busy response without entering a queue.
+
 - Automatically inspect a pasted media URL after a short debounce. Keep downloads and imports explicit, offer analysis cancellation and retry, and move export links and permission details into compact help.
 - Normalize YouTube watch, Shorts, short and Music links to the explicitly named video. Ask for an individual video when the link identifies only a playlist.
 

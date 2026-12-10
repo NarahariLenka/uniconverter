@@ -47,6 +47,7 @@ class Settings:
 
     max_concurrent_conversions: int = _int("MAX_CONCURRENT_CONVERSIONS", 2)
     max_concurrent_downloads: int = _int("MAX_CONCURRENT_DOWNLOADS", 2)
+    max_concurrent_inspections: int = max(1, _int("MAX_CONCURRENT_INSPECTIONS", 1))
     max_jobs_per_ip: int = _int("MAX_JOBS_PER_IP", 2)
 
     rate_convert_per_min: int = _int("RATE_LIMIT_CONVERT_PER_MINUTE", 10)

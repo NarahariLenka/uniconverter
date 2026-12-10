@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from threading import BoundedSemaphore
 from typing import Literal
 from urllib.parse import quote
 
@@ -16,6 +17,8 @@ from ..services import media
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
+INSPECTION_TIMEOUT = 60
+inspection_slots = BoundedSemaphore(settings.max_concurrent_inspections)
 
 
 class InspectBody(BaseModel):
@@ -43,11 +46,34 @@ def _job_or_404(job_id: str) -> media.Job:
     return job
 
 
-async def _inspect(url: str):
+def _inspect_in_slot(url: str) -> dict:
     try:
-        return await asyncio.wait_for(asyncio.to_thread(media.inspect, url), timeout=60)
+        return media.inspect(url)
+    finally:
+        inspection_slots.release()
+
+
+async def _inspect(url: str) -> dict:
+    if not inspection_slots.acquire(blocking=False):
+        raise media.MediaError("The media server is busy. Please try again shortly.", 503)
+    try:
+        future = asyncio.get_running_loop().run_in_executor(None, _inspect_in_slot, url)
+    except RuntimeError:
+        inspection_slots.release()
+        raise
+
+    # Retrieve worker exceptions even when their request has already ended.
+    future.add_done_callback(_consume_inspection_result)
+    # A client timeout cannot stop the worker thread. Keep its slot until it exits.
+    try:
+        return await asyncio.wait_for(asyncio.shield(future), timeout=INSPECTION_TIMEOUT)
     except asyncio.TimeoutError as exc:
         raise media.MediaError("The media inspection timed out. Try again.", 504) from exc
+
+
+def _consume_inspection_result(future: asyncio.Future) -> None:
+    if not future.cancelled():
+        future.exception()
 
 
 def _error_response(exc: media.MediaError) -> JSONResponse:
