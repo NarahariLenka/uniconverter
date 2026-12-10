@@ -51,7 +51,7 @@ test("media tool offers official export and upload after an inspection refusal",
   }));
   await openTool(page, "mp4-to-mp3");
   await page.getByRole("button", { name: "Paste URL", exact: true }).click();
-  await page.getByLabel("Media URL").fill("https://youtu.be/example");
+  await page.getByLabel("Media URL").fill("https://youtu.be/abcdefghijk");
   await expect(page.getByRole("alert").filter({ hasText: "The source website refused access from this server." })).toBeVisible();
   await page.getByText("Media import help", { exact: true }).click();
   await expect(page.getByRole("link", { name: /YouTube Studio or Takeout/ })).toHaveAttribute("href", "https://support.google.com/youtube/answer/56100");
