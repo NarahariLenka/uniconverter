@@ -39,6 +39,7 @@ already have permission to use. YouTube downloads require a Creative Commons
 license indicated by the source metadata.
 Some Dailymotion links require browser impersonation, which the guarded
 outbound transport does not support.
+The Video Downloader offers 128, 192 and 256 kbps for MP3 output.
 
 Legend: ✅ implemented **and verified by an automated test that checks the output file** · ☑️ implemented, verified manually or by build/unit level only · ⚠️ implemented with a documented limitation.
 "Runs in" — 🖥 the user's browser, ☁️ the processing API.

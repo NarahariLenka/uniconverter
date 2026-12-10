@@ -55,3 +55,4 @@ checked-in Free blueprint sets 20 MB uploads, 200 MB downloads, one concurrent
 download, and a 720p platform video cap. Render can sleep, restart, and lose
 temporary jobs. Some platforms reject cloud-origin requests. Record support
 only where a permitted live download has been verified.
+Keep the default MP3 output bitrate at 192 kbps for existing API clients.

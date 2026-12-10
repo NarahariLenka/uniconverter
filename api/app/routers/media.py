@@ -26,6 +26,7 @@ class JobBody(BaseModel):
     url: str = Field(min_length=4, max_length=2048)
     kind: Literal["video", "audio"] = "video"
     height: int | None = Field(default=None, ge=144, le=4320)
+    audio_bitrate: Literal[128, 192, 256] = 192
     attest: bool = False
     max_bytes: int | None = Field(default=None, gt=0)
 
@@ -79,7 +80,10 @@ async def create_job(body: JobBody, request: Request):
     if body.max_bytes and direct and direct["size"] and direct["size"] > body.max_bytes:
         return _error_response(media.MediaError("This file exceeds the requested import size limit.", 413))
     try:
-        job = media.jobs.create(client_ip(request), body.url, body.kind, body.height, body.attest, body.max_bytes)
+        job = media.jobs.create(
+            client_ip(request), body.url, body.kind, body.height, body.attest, body.max_bytes,
+            audio_bitrate=body.audio_bitrate,
+        )
     except media.MediaError as exc:
         return _error_response(exc)
     return {"id": job.id}

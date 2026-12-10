@@ -191,8 +191,9 @@ def test_direct_download_full_lifecycle(client, local_server):
 
 
 def test_direct_mp3_job_calls_audio_postprocessor(client, local_server, monkeypatch):
-    def fake_postprocess(src, kind, cancel, deadline):
+    def fake_postprocess(src, kind, cancel, deadline, *, audio_bitrate):
         assert kind == "audio"
+        assert audio_bitrate == 128
         assert src.read_bytes() == MP4
         output = src.with_suffix(".mp3")
         output.write_bytes(b"ID3 test output")
@@ -200,7 +201,7 @@ def test_direct_mp3_job_calls_audio_postprocessor(client, local_server, monkeypa
 
     monkeypatch.setattr(media, "_postprocess", fake_postprocess)
     url = f"{local_server}/clip.mp4"
-    response = client.post("/api/media/jobs", json={"url": url, "kind": "audio", "attest": True})
+    response = client.post("/api/media/jobs", json={"url": url, "kind": "audio", "attest": True, "audio_bitrate": 128})
     assert response.status_code == 200, response.text
     jid = response.json()["id"]
     status = _wait(client, jid, {"ready", "error"})
@@ -253,7 +254,9 @@ def test_actual_ffmpeg_outputs_are_playable(tmp_path):
     ], check=True, timeout=15)
     cancel = threading.Event()
     video = media._postprocess(source, "video", cancel, time.time() + 20)
-    audio = media._postprocess(shutil.copyfile(video, tmp_path / "copy.mp4"), "audio", cancel, time.time() + 20)
+    audio = media._postprocess(
+        shutil.copyfile(video, tmp_path / "copy.mp4"), "audio", cancel, time.time() + 20, audio_bitrate=128,
+    )
 
     for output, container, streams in (
         (video, "mp4", {"video", "audio"}),
@@ -265,6 +268,8 @@ def test_actual_ffmpeg_outputs_are_playable(tmp_path):
         ], timeout=15))
         assert container in measured["format"]["format_name"].split(",")
         assert {stream["codec_type"] for stream in measured["streams"]} == streams
+        if container == "mp3":
+            assert int(measured["streams"][0]["bit_rate"]) == 128_000
         subprocess.run([ffmpeg, "-v", "error", "-xerror", "-i", str(output), "-f", "null", "-"], check=True, timeout=15)
 
 
