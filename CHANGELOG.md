@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record bounded YouTube player-request outcomes on inspection failures without logging URLs or responses.
+
 - Distinguish specific YouTube playability challenges and rate limits in diagnostic logs, and publish installed media engine versions in health checks.
 
 - Document verified hosted media results, platform limitations and official export options. Remove obsolete proxy troubleshooting guidance.

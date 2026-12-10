@@ -6,6 +6,7 @@ from importlib.metadata import requires, version
 import pytest
 from packaging.requirements import Requirement
 from yt_dlp.networking.exceptions import RequestError
+from yt_dlp.networking import Request
 from yt_dlp.utils import DownloadError
 
 from app.security import extractor, ssrf
@@ -66,6 +67,22 @@ def test_extractor_uses_only_local_deno_components():
         assert not ydl.params["remote_components"]
 
 
+def test_player_diagnostics_record_operation_and_status_without_request_data(monkeypatch):
+    from yt_dlp import YoutubeDL
+    from types import SimpleNamespace
+
+    def send(_ydl, _request):
+        return SimpleNamespace(status=200)
+
+    monkeypatch.setattr(YoutubeDL, "urlopen", send)
+    with extractor.GuardedYoutubeDL({}, trace_player=True) as ydl:
+        request = Request("https://www.youtube.com/youtubei/v1/player?key=private-query", data=b"private-body")
+        assert ydl.urlopen(request).status == 200
+        ydl.urlopen("https://other.example/youtubei/v1/player")
+        ydl.player_diagnostics.warning("Failed to parse JSON: private response text")
+        assert list(ydl.player_diagnostics.events) == ["player:http-200", "json-parse-failed"]
+
+
 def test_bundled_ejs_matches_extractor_requirement():
     pytest.importorskip("yt_dlp_ejs")
     ejs_requirement = next(requirement for requirement in map(Requirement, requires("yt-dlp") or [])
@@ -95,6 +112,12 @@ def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):
             self.end_headers()
             self.wfile.write(self.headers["Host"].encode("ascii"))
 
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.headers["Host"].encode("ascii") + b"|" + body)
+
         def log_message(self, *args):
             pass
 
@@ -121,6 +144,8 @@ def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):
             with extractor.GuardedYoutubeDL({"quiet": True}) as ydl:
                 with ydl.urlopen("http://media.example.com/media") as response:
                     assert response.read() == b"media.example.com"
+                with ydl.urlopen(Request("http://media.example.com/player", data=b'{"test":true}')) as response:
+                    assert response.read() == b'media.example.com|{"test":true}'
                 with pytest.raises(RequestError):
                     ydl.urlopen("http://media.example.com/redirect")
                 with pytest.raises(RequestError):
@@ -128,7 +153,7 @@ def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):
         finally:
             server.shutdown()
             thread.join()
-        assert attempts == [("93.184.216.34", 80)] * 2
+        assert attempts == [("93.184.216.34", 80)] * 3
 
 
 def test_extractor_refuses_external_download_protocols():
