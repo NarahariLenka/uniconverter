@@ -1,5 +1,5 @@
 # Runtime dependencies (pinned). Licences: see ../README.md#licences
-fastapi==0.165.0
+fastapi==0.165.2
 uvicorn[standard]==0.55.0
 python-multipart==0.0.34
 httpx==0.28.1
