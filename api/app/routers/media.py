@@ -7,7 +7,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ..config import settings
@@ -42,39 +42,46 @@ def _job_or_404(job_id: str) -> media.Job:
     return job
 
 
+async def _inspect(url: str):
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(media.inspect, url), timeout=60)
+    except asyncio.TimeoutError as exc:
+        raise media.MediaError("The media inspection timed out. Try again.", 504) from exc
+
+
+def _error_response(exc: media.MediaError) -> JSONResponse:
+    return JSONResponse(exc.public(), status_code=exc.status)
+
+
 @router.post("/inspect", dependencies=[Depends(limit("media", settings.rate_media_per_min))])
 async def inspect(body: InspectBody):
     try:
-        return await asyncio.wait_for(asyncio.to_thread(media.inspect, body.url), timeout=60)
-    except asyncio.TimeoutError as exc:
-        raise HTTPException(504, "The site took too long to respond.") from exc
+        return await _inspect(body.url)
     except media.MediaError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
+        return _error_response(exc)
 
 
 @router.post("/jobs", dependencies=[Depends(limit("media", settings.rate_media_per_min))])
 async def create_job(body: JobBody, request: Request):
     # The policy is re-evaluated on the server; the client's view is never trusted.
     try:
-        info = await asyncio.wait_for(asyncio.to_thread(media.inspect, body.url), timeout=60)
-    except asyncio.TimeoutError as exc:
-        raise HTTPException(504, "The site took too long to respond.") from exc
+        info = await _inspect(body.url)
     except media.MediaError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
+        return _error_response(exc)
     policy = info["policy"]["status"]
     if policy == "blocked":
-        raise HTTPException(403, info["policy"]["reason"])
+        return _error_response(media.MediaError(info["policy"]["reason"], 403))
     if policy == "attestation" and not body.attest:
-        raise HTTPException(403, "Please confirm that you own this content or have permission to download it.")
+        return _error_response(media.MediaError("Please confirm that you own this content or have permission to download it.", 403))
     if info["info"]["is_live"]:
-        raise HTTPException(422, "Live streams cannot be downloaded.")
+        return _error_response(media.MediaError("Live streams cannot be downloaded."))
     direct = info["formats"]["direct"]
     if body.max_bytes and direct and direct["size"] and direct["size"] > body.max_bytes:
-        raise HTTPException(413, "This file exceeds the requested import size limit.")
+        return _error_response(media.MediaError("This file exceeds the requested import size limit.", 413))
     try:
         job = media.jobs.create(client_ip(request), body.url, body.kind, body.height, body.attest, body.max_bytes)
     except media.MediaError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
+        return _error_response(exc)
     return {"id": job.id}
 
 

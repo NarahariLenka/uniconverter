@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Media inspection reports source access denials separately from DNS, TLS, network and extraction failures.
+- Direct media inspection uses a one-byte range when a source requires GET for metadata.
+- Recognize TikTok short links through the guarded extractor and include video-only formats.
+- Update yt-dlp to 2026.12.06 for extractor fixes and stricter redirect header handling.
+
 - Added a shared URL import workflow to all eight browser audio/video tools.
 - Cleared stale downloader inspection results when the URL changes.
 - Added direct-link MP3 extraction and stricter platform video quality and MP4 output handling.

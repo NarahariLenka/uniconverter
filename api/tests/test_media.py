@@ -69,6 +69,10 @@ MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 200_000
 
 class _Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):  # noqa: N802
+        if self.path.startswith(("/refused.mp4", "/get-only.mp4")):
+            self.send_response(403)
+            self.end_headers()
+            return
         if self.path == "/clip.mp4":
             self.send_response(200)
             self.send_header("Content-Type", "video/mp4")
@@ -79,6 +83,18 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_GET(self):  # noqa: N802
+        if self.path.startswith(("/refused.mp4", "/get-only.mp4")):
+            assert self.headers["Range"] == "bytes=0-0"
+            assert self.headers["Accept-Encoding"] == "identity"
+            if self.path.startswith("/refused.mp4"):
+                self.send_response(403)
+            else:
+                self.send_response(206)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", "1")
+                self.send_header("Content-Range", f"bytes 0-0/{len(MP4)}")
+            self.end_headers()
+            return
         if self.path == "/slow.mp4":
             self.send_response(200)
             self.send_header("Content-Type", "video/mp4")
@@ -134,6 +150,22 @@ def _wait(client, jid, statuses, timeout=20):
             return s
         time.sleep(0.1)
     raise AssertionError(f"job stuck: {s}")
+
+
+def test_direct_inspect_classifies_upstream_403_without_logging_url(client, local_server, caplog):
+    url = f"{local_server}/refused.mp4?token=private-test-value"
+    result = client.post("/api/media/inspect", json={"url": url})
+    assert result.status_code == 502
+    assert result.json()["code"] == "source-access-restricted"
+    assert "stage=direct-range-probe" in caplog.text
+    assert "upstream_status=403" in caplog.text
+    assert "private-test-value" not in caplog.text + result.text
+
+
+def test_direct_inspect_reads_total_size_from_get_only_range(client, local_server):
+    result = client.post("/api/media/inspect", json={"url": f"{local_server}/get-only.mp4"})
+    assert result.status_code == 200
+    assert result.json()["formats"]["direct"]["size"] == len(MP4)
 
 
 def test_direct_download_full_lifecycle(client, local_server):

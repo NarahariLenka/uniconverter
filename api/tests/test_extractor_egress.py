@@ -7,6 +7,24 @@ from yt_dlp.networking.exceptions import RequestError
 from yt_dlp.utils import DownloadError
 
 from app.security import extractor, ssrf
+from app.services import media
+
+
+@pytest.mark.parametrize("url", [
+    "https://vm.tiktok.com/Synthetic/",
+    "https://vt.tiktok.com/Synthetic/",
+    "https://www.tiktok.com/t/Synthetic/",
+])
+def test_tiktok_short_links_select_only_permitted_extractors(url):
+    with extractor.GuardedYoutubeDL(media._ydl_opts(media.match_platform(url))) as ydl:
+        assert ydl.get_info_extractor("TikTokVM").suitable(url)
+        assert {ie.IE_NAME.lower() for ie in ydl._ies.values()} == {"tiktok", "vm.tiktok"}
+
+
+def test_extractor_human_verification_is_classified_as_source_restriction():
+    error = media._friendly_ydl_error(DownloadError("ERROR: Sign in to confirm you’re not a bot"))
+    assert error.code == "source-access-restricted"
+    assert error.upstream_status is None
 
 
 def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):

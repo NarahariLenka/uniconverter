@@ -95,17 +95,20 @@ def validate_url(raw: str) -> str:
     return url
 
 
-def open_stream(client: httpx.Client, url: str, method: str = "GET") -> httpx.Response:
+def open_stream(client: httpx.Client, url: str, method: str = "GET", *, probe_range: bool = False) -> httpx.Response:
     """Follows redirects manually, validating each hop. Caller must close the response."""
     current = normalize_url(url)
     for _ in range(MAX_REDIRECTS + 1):
         origin = httpx.URL(current)
         addresses = resolve_public(origin.host)
+        headers = {"Host": origin.netloc.decode("ascii"), "Connection": "close"}
+        if probe_range:
+            headers.update({"Range": "bytes=0-0", "Accept-Encoding": "identity"})
         for index, address in enumerate(addresses):
             req = client.build_request(
                 method,
                 origin.copy_with(host=address),
-                headers={"Host": origin.netloc.decode("ascii"), "Connection": "close"},
+                headers=headers,
                 extensions={"sni_hostname": origin.host},
             )
             try:

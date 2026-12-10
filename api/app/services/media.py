@@ -11,7 +11,11 @@ Security model
 """
 from __future__ import annotations
 
+import logging
+import re
 import shutil
+import socket
+import ssl
 import threading
 import time
 import uuid
@@ -28,12 +32,55 @@ from .policy import Platform, decide, is_direct_media, match_platform
 
 MB = 1024 * 1024
 USER_AGENT = "Mozilla/5.0 (compatible; UniConvert/1.0; +https://github.com)"
+log = logging.getLogger(__name__)
 
 
 class MediaError(Exception):
-    def __init__(self, message: str, status: int = 422):
+    def __init__(self, message: str, status: int = 422, code: str | None = None, *, upstream_status: int | None = None):
         super().__init__(message)
         self.status = status
+        self.code = code or {
+            400: "invalid-url", 403: "permission-restricted", 413: "too-large",
+            429: "server-busy", 503: "server-busy", 504: "timeout",
+        }.get(status, "unsupported-format")
+        self.upstream_status = upstream_status
+
+    def public(self) -> dict:
+        return {"detail": str(self), "code": self.code}
+
+
+def _upstream_error(status: int) -> MediaError:
+    response = {
+        401: ("This source requires signing in. UniConvert can access public media.", 401, "authentication-required"),
+        403: ("The source website refused access to this media from our server. Try another authorized source.", 502, "source-access-restricted"),
+        404: ("The media could not be found at the source.", 404, "media-unavailable"),
+        410: ("The media is no longer available at the source.", 404, "media-unavailable"),
+        429: ("The source website is rate limiting our server. Try again later.", 503, "source-rate-limited"),
+    }.get(status)
+    if response is None:
+        response = ("The source website could not serve this media. Try again shortly.", 502, "source-unavailable")
+    return MediaError(*response, upstream_status=status)
+
+
+def _failure_causes(exc: Exception):
+    pending = [exc]
+    seen = set()
+    while pending:
+        cause = pending.pop()
+        if not isinstance(cause, BaseException) or id(cause) in seen:
+            continue
+        seen.add(id(cause))
+        yield cause
+        pending.extend((cause.__context__, cause.__cause__, getattr(cause, "cause", None)))
+        exc_info = getattr(cause, "exc_info", None)
+        if isinstance(exc_info, tuple) and len(exc_info) == 3:
+            pending.append(exc_info[1])
+
+
+def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | None = None) -> None:
+    types = ",".join(type(cause).__name__ for cause in _failure_causes(exc)) if exc else "-"
+    log.warning("media stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s",
+                stage, platform, error.code, error.status, error.upstream_status, types)
 
 
 # ------------------------------------------------------------------ yt-dlp
@@ -67,57 +114,77 @@ def _ydl_opts(platform: Platform, extra: dict | None = None) -> dict:
 
 
 def _friendly_ydl_error(exc: Exception) -> MediaError:
-    msg = str(exc)
-    low = msg.lower()
-    if "sign in" in low or "login" in low or "log in" in low or "private" in low or "cookies" in low:
-        return MediaError("This content requires signing in or is private. UniConvert only accesses public content and never uses accounts.")
+    from yt_dlp.networking.exceptions import CertificateVerifyError, HTTPError, SSLError, TransportError
+    from yt_dlp.utils import DownloadError, ExtractorError
+
+    causes = list(_failure_causes(exc))
+    low = re.sub(r"https?://\S+", "", str(exc), flags=re.IGNORECASE).lower()
+    if any(token in low for token in ("confirm you're not a bot", "confirm you’re not a bot", "captcha")):
+        return MediaError("The platform requires a human verification check for requests from our server.", 502, "source-access-restricted")
+    for cause in causes:
+        if isinstance(cause, HTTPError):
+            return _upstream_error(cause.status)
+    if any(isinstance(cause, (ssl.SSLError, SSLError, CertificateVerifyError)) for cause in causes):
+        return MediaError("A secure connection to the media source could not be established.", 502, "source-tls")
+    if any(isinstance(cause, socket.gaierror) for cause in causes):
+        return MediaError("The media source hostname could not be resolved.", 502, "source-dns")
+    if any(isinstance(cause, TimeoutError) for cause in causes) or "timed out" in low:
+        return MediaError("The media site took too long to respond.", 504, "timeout")
+    if not isinstance(exc, (DownloadError, ExtractorError, TransportError)):
+        return MediaError("The processing server encountered an unexpected media error.", 500, "unexpected-backend-error")
+    if any(token in low for token in ("sign in", "login required", "log in", "private video", "private account", "use --cookies")):
+        return MediaError("This media requires signing in or is private. UniConvert can access public media.", 401, "authentication-required")
     if "drm" in low:
-        return MediaError("This media is protected by DRM and cannot be downloaded.")
-    if "unsupported url" in low or "no suitable extractor" in low:
-        return MediaError("This link isn't a supported single video page. Paste the link to one video (not a profile, search or playlist).")
-    if "certificate" in low or "ssl" in low:
-        return MediaError("A secure connection to the site could not be established. Please try again.", 502)
+        return MediaError("This media is protected by DRM and cannot be downloaded.", 403)
+    if any(token in low for token in ("unsupported url", "no suitable extractor", "no suitable infoextractor")):
+        return MediaError("This link isn't a supported single video page. Paste the link to one video.", 400, "unsupported-site")
+    if "no video formats found" in low:
+        return MediaError("The extraction engine found no playable media formats at this link.", 422, "unsupported-format")
     if "requested format is not available" in low:
         return MediaError("None of this video's formats match the selected quality. Try another quality or audio only.")
-    if "not available" in low or "removed" in low or "404" in low:
-        return MediaError("This video is unavailable — it may have been removed, made private or be blocked in the server's region.")
-    if "rate" in low and "limit" in low or "429" in low or "bot" in low:
-        return MediaError("The platform is temporarily refusing requests from our server (rate limiting / bot protection). Try again later.", 503)
-    if "403" in low or "forbidden" in low:
-        return MediaError("The platform refused access from this server. Try another authorized source.", 502)
-    if "timed out" in low or "timeout" in low:
-        return MediaError("The media site took too long to respond.", 504)
+    if "not available" in low or "removed" in low or "video unavailable" in low:
+        return MediaError("The platform reports that this media is unavailable.", 404, "media-unavailable")
     if "larger than max-filesize" in low or "file is larger" in low:
         return MediaError(f"This media is larger than the {settings.max_download_mb} MB limit.", 413)
-    return MediaError("The media information could not be retrieved from this link. The site may have changed or blocked the request.")
+    if any(isinstance(cause, TransportError) for cause in causes):
+        return MediaError("A network error interrupted the connection to the media source.", 502, "source-network")
+    return MediaError("The extraction engine could not read this media page.", 502, "extraction-failed")
 
 
 def inspect(url: str) -> dict:
     try:
         url = validate_url(url)
     except UnsafeURLError as exc:
-        raise MediaError(str(exc), 400) from exc
+        error = _direct_connection_error(exc)
+        _log_failure("validate-url", "unknown", error, exc)
+        raise error from exc
     platform = match_platform(url)
     if platform is None:
         if is_direct_media(url):
             return _inspect_direct(url)
-        raise MediaError("This site isn't supported. Supported: " + ", ".join(p.name for p in _platforms()) + ", and direct links to media files.", 400)
-
-    from ..security.extractor import GuardedYoutubeDL
+        raise MediaError("This site isn't supported. Supported: " + ", ".join(p.name for p in _platforms()) + ", and direct links to media files.", 400, "unsupported-site")
 
     try:
-        with GuardedYoutubeDL(_ydl_opts(platform, {"skip_download": True, "extract_flat": False})) as ydl:
+        from ..security.extractor import GuardedYoutubeDL
+    except ImportError as exc:
+        error = MediaError("The media extraction engine is unavailable.", 503, "engine-unavailable")
+        _log_failure("extractor-init", platform.id, error, exc)
+        raise error from exc
+    try:
+        with GuardedYoutubeDL(_ydl_opts(platform, {"skip_download": True, "extract_flat": False, "format": "b/bv/ba"})) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:  # noqa: BLE001 - yt-dlp raises many types
-        raise _friendly_ydl_error(exc) from exc
+        error = _friendly_ydl_error(exc)
+        _log_failure("extractor-inspect", platform.id, error, exc)
+        raise error from exc
     if not info:
-        raise MediaError("No media was found at this link.")
+        raise MediaError("No media was found at this link.", 404, "media-unavailable")
     if info.get("_type") in ("playlist", "multi_video") or info.get("entries"):
         raise MediaError("Playlists and multi-video posts aren't supported. Paste the link to a single video.")
 
     formats = [f for f in (info.get("formats") or []) if not f.get("has_drm")]
     if info.get("formats") and not formats:
-        raise MediaError("This media is protected by DRM and cannot be downloaded.")
+        raise MediaError("This media is protected by DRM and cannot be downloaded.", 403)
     heights = sorted(
         {int(f["height"]) for f in formats if f.get("vcodec") not in (None, "none") and f.get("height") and int(f["height"]) <= settings.max_video_height},
         reverse=True,
@@ -156,7 +223,7 @@ def _format_selector(kind: str, requested_height: int | None) -> str:
     video = f"bv[height<={height}][protocol!^=m3u8]"
     audio = "ba[protocol!^=m3u8]"
     combined = f"b[height<={height}]"
-    return f"{video}[ext=mp4]+{audio}[ext=m4a]/{combined}[ext=mp4]/{video}+{audio}/{combined}"
+    return f"{video}[ext=mp4]+{audio}[ext=m4a]/{combined}[ext=mp4]/{video}+{audio}/{combined}/{video}[ext=mp4]/{video}"
 
 
 def _direct_media_type(content_type: str) -> bool:
@@ -165,25 +232,50 @@ def _direct_media_type(content_type: str) -> bool:
     )
 
 
+def _direct_connection_error(exc: Exception) -> MediaError:
+    causes = list(_failure_causes(exc))
+    if any(isinstance(cause, socket.gaierror) for cause in causes):
+        return MediaError("The media source hostname could not be resolved.", 502, "source-dns")
+    if isinstance(exc, UnsafeURLError):
+        return MediaError(str(exc), 400)
+    if any(isinstance(cause, ssl.SSLError) for cause in causes):
+        return MediaError("A secure connection to the media source could not be established.", 502, "source-tls")
+    if isinstance(exc, httpx.TimeoutException):
+        return MediaError("The media source took too long to respond.", 504, "timeout")
+    return MediaError("A network error interrupted the connection to the media source.", 502, "source-network")
+
+
 def _inspect_direct(url: str) -> dict:
+    stage = "direct-head"
     try:
         with httpx.Client(timeout=15, trust_env=False, headers={"User-Agent": USER_AGENT}) as client:
             resp = open_stream(client, url, "HEAD")
             if resp.status_code in (403, 405, 501):
                 # Some file hosts authorize GET only, including method-bound signed URLs.
                 resp.close()
-                resp = open_stream(client, url, "GET")
+                stage = "direct-range-probe"
+                resp = open_stream(client, url, "GET", probe_range=True)
             try:
                 if resp.status_code >= 400:
-                    raise MediaError(f"The server hosting this file responded with an error ({resp.status_code}).")
+                    raise _upstream_error(resp.status_code)
                 ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
-                size = int(resp.headers["content-length"]) if resp.headers.get("content-length", "").isdigit() else None
+                if resp.status_code == 206:
+                    content_range = re.fullmatch(r"bytes 0-0/([1-9][0-9]*|\*)", resp.headers.get("content-range", ""))
+                    if not content_range:
+                        raise MediaError("The source returned invalid media range information.", 502, "source-unavailable")
+                    total = content_range[1]
+                else:
+                    total = resp.headers.get("content-length", "")
+                size = int(total) if total.isascii() and total.isdecimal() else None
             finally:
                 resp.close()
-    except UnsafeURLError as exc:
-        raise MediaError(str(exc), 400) from exc
-    except httpx.HTTPError as exc:
-        raise MediaError("The file could not be reached.") from exc
+    except MediaError as exc:
+        _log_failure(stage, "direct", exc)
+        raise
+    except (UnsafeURLError, httpx.HTTPError) as exc:
+        error = _direct_connection_error(exc)
+        _log_failure(stage, "direct", error, exc)
+        raise error from exc
     if not _direct_media_type(ctype):
         raise MediaError("This link doesn't point to an audio or video file.")
     if size and size > settings.max_download_mb * MB:
@@ -216,6 +308,7 @@ class Job:
     speed: float | None = None
     eta: float | None = None
     error: str | None = None
+    error_code: str | None = None
     filename: str | None = None
     path: Path | None = None
     workdir: Path | None = None
@@ -242,6 +335,7 @@ class Job:
             "speed": self.speed,
             "eta": self.eta,
             "error": self.error,
+            "error_code": self.error_code,
             "filename": self.filename,
             "size": size,
             "range_download": True,
@@ -306,6 +400,7 @@ class JobManager:
 
     def _run(self, job: Job) -> None:
         acquired = False
+        platform = match_platform(job.url)
         try:
             while not acquired:
                 if job.cancel.is_set():
@@ -314,7 +409,6 @@ class JobManager:
             job.workdir = new_workspace("media")
             job.status = "downloading"
             deadline = time.time() + settings.download_timeout
-            platform = match_platform(job.url)
             if platform is None:
                 self._download_direct(job, deadline)
             else:
@@ -329,11 +423,13 @@ class JobManager:
             job.status = "cancelled"
             self.remove(job.id)
         except MediaError as exc:
-            job.status, job.error = "error", str(exc)
+            _log_failure("download", platform.id if platform else "direct", exc)
+            job.status, job.error, job.error_code = "error", str(exc), exc.code
             self._clean_files(job)
         except Exception as exc:  # noqa: BLE001
             err = _friendly_ydl_error(exc)
-            job.status, job.error = "error", str(err)
+            _log_failure("download", platform.id if platform else "direct", err, exc)
+            job.status, job.error, job.error_code = "error", str(err), err.code
             self._clean_files(job)
         finally:
             if acquired:
@@ -434,7 +530,7 @@ class JobManager:
                 resp = open_stream(client, job.url, "GET")
                 try:
                     if resp.status_code >= 400:
-                        raise MediaError(f"The file server responded with an error ({resp.status_code}).")
+                        raise _upstream_error(resp.status_code)
                     ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
                     if not _direct_media_type(ctype):
                         raise MediaError("This link doesn't point to an audio or video file.")
@@ -461,10 +557,8 @@ class JobManager:
                             job.speed = job.downloaded_bytes / elapsed
                 finally:
                     resp.close()
-        except UnsafeURLError as exc:
-            raise MediaError(str(exc), 400) from exc
-        except httpx.HTTPError as exc:
-            raise MediaError("The download was interrupted by a network error.") from exc
+        except (UnsafeURLError, httpx.HTTPError) as exc:
+            raise _direct_connection_error(exc) from exc
         _verify_media_file(dest)
         if job.kind == "audio":
             job.status, job.progress = "processing", None

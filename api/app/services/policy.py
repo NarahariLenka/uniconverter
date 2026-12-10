@@ -49,7 +49,7 @@ PLATFORMS: tuple[Platform, ...] = (
         (("Download an archive of your own X data", "https://help.x.com/en/managing-your-account/how-to-download-your-x-archive"),),
     ),
     Platform(
-        "tiktok", "TikTok", ("tiktok.com",), ("tiktok",), "attestation",
+        "tiktok", "TikTok", ("tiktok.com",), ("tiktok", r"vm\.tiktok"), "attestation",
         "Only download videos you made or are permitted to save.",
         (("Use TikTok's built-in Save video option (if the creator allows it)", "https://support.tiktok.com/en/using-tiktok/exploring-videos/saving-videos"),),
     ),

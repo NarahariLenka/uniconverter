@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
-import { API_URL, apiJson, downloadWithProgress } from "@/lib/api";
+import { API_URL, apiJson, downloadWithProgress, inspectMedia } from "@/lib/api";
 import { parseUrl } from "@/lib/platforms";
 import { formatBytes, formatDuration } from "@/lib/utils";
 import { Dropzone, validateFiles, type DropzoneProps } from "../framework/dropzone";
@@ -56,11 +56,7 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
     try {
       if (!metadata) {
         setStatus("Checking media information…");
-        const result = await apiJson<MediaInfo>("/api/media/inspect", {
-          method: "POST",
-          body: JSON.stringify({ url: parsed.href }),
-          signal: ac.signal,
-        });
+        const result = await inspectMedia<MediaInfo>(parsed.href, ac.signal);
         if (!ac.signal.aborted) setMetadata(result);
         return;
       }
