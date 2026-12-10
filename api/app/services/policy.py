@@ -84,7 +84,7 @@ def is_direct_media(url: str) -> bool:
 
 
 def decide(platform: Platform | None, info: dict | None) -> dict:
-    """Returns {status, reason, alternatives} for the UI."""
+    """Return the download policy and an optional machine-readable block reason."""
     if platform is None:
         return {
             "status": "attestation",
@@ -95,12 +95,23 @@ def decide(platform: Platform | None, info: dict | None) -> dict:
     if platform.mode == "allowed":
         return {"status": "allowed", "reason": platform.note, "alternatives": []}
     if platform.mode == "license":
-        licence = str((info or {}).get("license") or "")
-        if "creative commons" in licence.lower():
+        value = (info or {}).get("license")
+        licence = " ".join(value.split()) if isinstance(value, str) else ""
+        if licence.casefold() in {
+            "creative commons attribution",
+            "creative commons attribution license",
+            "creative commons attribution license (reuse allowed)",
+        }:
             return {
                 "status": "allowed",
                 "reason": f"The uploader published this video under a Creative Commons licence ({licence}). Follow its attribution terms.",
                 "alternatives": [],
             }
-        return {"status": "blocked", "reason": platform.note + " This video is not Creative Commons-licensed, so it can't be downloaded here.", "alternatives": alts}
+        if not licence:
+            code = "license-unverified"
+            reason = "The source metadata did not confirm a Creative Commons Attribution license for this video."
+        else:
+            code = "license-restricted"
+            reason = "The reported license does not meet UniConvert's Creative Commons Attribution requirement."
+        return {"status": "blocked", "code": code, "reason": reason, "alternatives": alts}
     return {"status": "attestation", "reason": platform.note, "alternatives": alts}

@@ -71,7 +71,7 @@ async def create_job(body: JobBody, request: Request):
         return _error_response(exc)
     policy = info["policy"]["status"]
     if policy == "blocked":
-        return _error_response(media.MediaError(info["policy"]["reason"], 403))
+        return _error_response(media.MediaError(info["policy"]["reason"], 403, info["policy"].get("code")))
     if policy == "attestation" and not body.attest:
         return _error_response(media.MediaError("Please confirm that you own this content or have permission to download it.", 403))
     if info["info"]["is_live"]:

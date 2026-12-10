@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Distinguish unverified YouTube license metadata from a reported license that does not permit download under the app policy.
+
 - Let Video Downloader users select 128, 192 or 256 kbps MP3 output and estimate its size when duration is known.
 - Hide the MP4 choice when inspection finds no resolution within the server limits.
 
