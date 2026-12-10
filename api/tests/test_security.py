@@ -173,8 +173,14 @@ def test_rate_limiter():
 def test_policy_youtube_requires_creative_commons():
     yt = match_platform("https://www.youtube.com/watch?v=abc")
     assert yt and yt.id == "youtube"
-    assert decide(yt, {"license": None})["status"] == "blocked"
+    missing = decide(yt, {"license": None})
+    assert missing["status"] == "blocked"
+    assert missing["code"] == "license-unverified"
     assert decide(yt, {"license": "Creative Commons Attribution license (reuse allowed)"})["status"] == "allowed"
+    for value in ("Standard YouTube License", "Not licensed under Creative Commons Attribution"):
+        restricted = decide(yt, {"license": value})
+        assert restricted["status"] == "blocked"
+        assert restricted["code"] == "license-restricted"
     assert decide(yt, {})["alternatives"]
 
 

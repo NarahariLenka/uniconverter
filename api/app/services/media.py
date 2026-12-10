@@ -79,9 +79,24 @@ def _failure_causes(exc: Exception):
 
 
 def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | None = None) -> None:
-    types = ",".join(type(cause).__name__ for cause in _failure_causes(exc)) if exc else "-"
-    log.warning("media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s",
-                error.diagnostic_id, stage, platform, error.code, error.status, error.upstream_status, types)
+    causes = list(_failure_causes(exc)) if exc else []
+    locations = {}
+    for cause in causes:
+        location = None
+        frame = cause.__traceback__
+        while frame is not None:
+            module = frame.tb_frame.f_globals.get("__name__", "")
+            if module.startswith(("yt_dlp.extractor.", "yt_dlp.networking.", "app.security.")):
+                location = f"{module}.{frame.tb_frame.f_code.co_name}:{frame.tb_lineno}"
+            frame = frame.tb_next
+        if location:
+            locations[location] = None
+    types = ",".join(type(cause).__name__ for cause in causes) or "-"
+    log.warning(
+        "media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s locations=%s",
+        error.diagnostic_id, stage, platform, error.code, error.status, error.upstream_status,
+        types, ",".join(list(locations)[:6]) or "-",
+    )
 
 
 # ------------------------------------------------------------------ yt-dlp
@@ -463,7 +478,7 @@ class JobManager:
                 return reason
             policy = decide(platform, info)
             if policy["status"] == "blocked" or (policy["status"] == "attestation" and not job.attest):
-                raise MediaError(policy["reason"], 403)
+                raise MediaError(policy["reason"], 403, policy.get("code"))
             return None
 
         def hook(d: dict) -> None:
