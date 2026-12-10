@@ -45,6 +45,39 @@ for (const slug of tools) {
   });
 }
 
+test("media tool offers official export and upload after an inspection refusal", async ({ page }) => {
+  await page.route("**/api/media/inspect", (route) => route.fulfill({
+    status: 502,
+    json: { detail: "The source website refused access from this server.", code: "source-access-restricted" },
+  }));
+  await openTool(page, "mp4-to-mp3");
+  await page.getByRole("button", { name: "Paste URL", exact: true }).click();
+  await page.getByLabel("Media URL").fill("https://youtu.be/example");
+  await expect(page.getByText("YouTube. Hosted requests have been refused for some videos.")).toBeVisible();
+  await page.getByRole("button", { name: "Fetch Media" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The source website refused access from this server." })).toBeVisible();
+  await expect(page.getByRole("link", { name: /YouTube Studio or Takeout/ })).toHaveAttribute("href", "https://support.google.com/youtube/answer/56100");
+  await page.getByRole("button", { name: "Upload a file instead" }).click();
+  await expect(page.getByRole("button", { name: "Upload File", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await addFiles(page, [fixture("clip.mp4")]);
+  await expect(page.getByRole("button", { name: "Convert to MP3" })).toBeEnabled();
+});
+
+test("downloader distinguishes platform recognition from verified downloads", async ({ page }) => {
+  await page.route("**/api/media/inspect", (route) => route.fulfill({
+    status: 401,
+    json: { detail: "This platform requires authentication.", code: "authentication-required" },
+  }));
+  await openTool(page, "video-downloader");
+  await page.getByRole("textbox", { name: "Video link" }).fill("https://vm.tiktok.com/example/");
+  await expect(page.getByText("TikTok. Hosted downloads remain unverified.")).toBeVisible();
+  await page.getByRole("button", { name: "Analyse" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This platform requires authentication." })).toBeVisible();
+  await expect(page.getByRole("link", { name: /creator-enabled Save video/ })).toBeVisible();
+  await page.getByRole("link", { name: "Upload a file in Video Converter" }).click();
+  await expect(page.getByRole("button", { name: "Upload File", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("editing the downloader URL discards delayed inspection results", async ({ page }) => {
   const first = "https://media.example.org/first.mp4";
   const second = "https://media.example.org/second.mp4";

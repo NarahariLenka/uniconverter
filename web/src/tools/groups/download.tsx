@@ -1,15 +1,17 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Link2, Search, Download, Square, ShieldCheck, ShieldAlert, ShieldX, ExternalLink, Clock, User, Music, Film, RotateCcw, ClipboardPaste, AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Badge, Progress, Skeleton, Callout } from "@/components/ui/misc";
 import { toast } from "@/components/toaster";
 import { apiJson, API_URL, downloadWithProgress, inspectMedia } from "@/lib/api";
-import { detectPlatform, parseUrl, SUPPORTED_PLATFORMS } from "@/lib/platforms";
+import { detectPlatform, parseUrl } from "@/lib/platforms";
 import { downloadBlob } from "@/lib/files";
 import { markUsed } from "@/lib/store";
 import { formatBytes, formatDuration, cn } from "@/lib/utils";
 import { ServerStatus, useServerReady } from "../framework/server-status";
+import { OfficialMediaOption, platformHint } from "../media/platform-help";
 
 interface Inspect {
   platform: { id: string; name: string };
@@ -58,7 +60,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
     setJob(null);
     const parsed = parseUrl(url);
     if (!parsed) return setError("Enter a valid http(s) link, e.g. https://vimeo.com/123456.");
-    if (detected?.id === "unknown") return setError(`This site isn't supported. Supported: ${SUPPORTED_PLATFORMS.join(", ")} and direct links to media files.`);
+    if (detected?.id === "unknown") return setError("Try a direct audio or video file link.");
     const ac = new AbortController();
     abortRef.current = ac;
     setPhase("inspecting");
@@ -178,15 +180,10 @@ export default function DownloadGroup({ slug }: { slug: string }) {
               value={url}
               onChange={(e) => changeUrl(e.target.value)}
               placeholder="https://vimeo.com/… or a direct .mp4 link"
-              className="h-12 w-full rounded-md border border-line bg-surface pl-10 pr-28 text-[15px] text-ink outline-none focus:border-line-strong"
+              className="h-12 w-full rounded-md border border-line bg-surface pl-10 pr-3 text-[15px] text-ink outline-none focus:border-line-strong"
               disabled={busy}
               aria-describedby="platform-hint"
             />
-            {detected && (
-              <span className="absolute right-2 top-1/2 -translate-y-1/2">
-                <Badge tone={detected.id === "unknown" ? "danger" : "neutral"}>{detected.name}</Badge>
-              </span>
-            )}
           </div>
           <div className="flex gap-2">
             <Button
@@ -212,16 +209,20 @@ export default function DownloadGroup({ slug }: { slug: string }) {
           </div>
         </div>
         <p id="platform-hint" className="mt-2 text-[12px] text-muted">
-          Supported: {SUPPORTED_PLATFORMS.join(" · ")} · direct media links. Public content only.
+          {platformHint(data?.platform ?? detected)}
         </p>
       </form>
 
       {error && (
         <div role="alert" className="flex gap-2.5 rounded-md border border-danger/45 bg-surface p-4 text-sm text-ink-2">
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-          <span>{error}</span>
+          <div className="space-y-2">
+            <p>{error}</p>
+            <UrlAlternatives platformId={(data?.platform ?? detected)?.id} />
+          </div>
         </div>
       )}
+      {server === "unconfigured" && !error && <UrlAlternatives />}
 
       {phase === "inspecting" && (
         <div className="flex gap-4 rounded-lg border border-line bg-surface p-5">
@@ -272,7 +273,10 @@ export default function DownloadGroup({ slug }: { slug: string }) {
           </div>
 
           <div className="border-t border-line p-5">
-            <PolicyBanner policy={data.policy} />
+            <PolicyBanner policy={data.policy} showAlternatives={!error && hasOutput && !data.info.is_live && data.platform.id !== "youtube"} />
+            {blocked && !error && (
+              <div className="mt-3"><UrlAlternatives platformId={data.platform.id} /></div>
+            )}
 
             {!blocked && (
               <div className="mt-5 space-y-4">
@@ -358,6 +362,7 @@ export default function DownloadGroup({ slug }: { slug: string }) {
                   </Button>
                 )}
                 {data.info.is_live && <p className="text-[13px] text-muted">Live streams cannot be downloaded.</p>}
+                {!error && (!hasOutput || data.info.is_live) && <UrlAlternatives platformId={data.platform.id} />}
               </div>
             )}
           </div>
@@ -383,7 +388,18 @@ function ChoiceChip({ checked, onSelect, icon, children }: { checked: boolean; o
   );
 }
 
-function PolicyBanner({ policy }: { policy: Inspect["policy"] }) {
+function UrlAlternatives({ platformId }: { platformId?: string }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      <OfficialMediaOption platformId={platformId} />
+      <Link href="/tools/video-converter" className="font-medium text-ink underline underline-offset-2">
+        Upload a file in Video Converter
+      </Link>
+    </div>
+  );
+}
+
+function PolicyBanner({ policy, showAlternatives }: { policy: Inspect["policy"]; showAlternatives: boolean }) {
   const tone = policy.status === "allowed" ? "success" : policy.status === "attestation" ? "neutral" : "warning";
   const Icon = policy.status === "allowed" ? ShieldCheck : policy.status === "attestation" ? ShieldAlert : ShieldX;
   return (
@@ -393,7 +409,7 @@ function PolicyBanner({ policy }: { policy: Inspect["policy"] }) {
       icon={<Icon className={cn("size-4", policy.status === "allowed" ? "text-success" : policy.status === "blocked" ? "text-warning" : "text-ink-2")} />}
     >
       <p>{policy.reason}</p>
-      {policy.alternatives.length > 0 && (
+      {showAlternatives && policy.alternatives.length > 0 && (
         <ul className="mt-2 space-y-1">
           {policy.alternatives.map((a) => (
             <li key={a.url}>
