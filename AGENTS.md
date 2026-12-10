@@ -55,6 +55,12 @@ checked-in Free blueprint sets 20 MB uploads, 200 MB downloads, one concurrent
 download, and a 720p platform video cap. Render can sleep, restart, and lose
 temporary jobs. Some platforms reject cloud-origin requests. Record support
 only where a permitted live download has been verified.
+
+The downloader and all eight URL tools share the hosted compatibility copy
+and official export links in `web/src/tools/media/platform-help.tsx`. Keep the
+copy scoped to tested fixtures. Platform recognition is independent of
+inspection, permission and download availability. Preserve the browser upload
+fallback when a URL cannot be used.
 Keep the default MP3 output bitrate at 192 kbps for existing API clients.
 
 Keep the README media availability table tied to fixture-level production

@@ -51,16 +51,25 @@ platform can return different results for other links.
 | Wikimedia Commons | Verified MP4 and MP3 downloads and URL imports in all eight browser tools. |
 | Internet Archive | Verified MP3 download from a permitted item with an audio-only derivative. |
 | Direct media links | Verified MDN MP4 import and direct MP3 download. The MDN WebM fixture passed inspection. An upstream host can still deny access to a direct file. |
-| YouTube | One tested fixture triggered human verification on Render. An additional public-domain fixture returned an extraction error. If inspection succeeds, the app requires a confirmed Creative Commons Attribution license. Shorts and Music downloads remain unverified. |
+| YouTube | Tested hosted requests included HTTP 429 for the watch page and HTTP 403 for player requests. If inspection succeeds, the app requires a confirmed Creative Commons Attribution license. YouTube, Shorts and Music downloads remain unverified. |
 | Vimeo | The tested fixture required authentication. |
 | Dailymotion | The tested fixture required browser impersonation outside the guarded transport's capabilities. |
 | TED | One public talk passed production metadata inspection. Download and conversion remain unverified. |
-| Instagram, Facebook, TikTok, X, Reddit | The application recognizes these sources. Production downloads remain unverified. |
+| Facebook | A permitted public NASA video produced a playable MP4. Availability varies by post. |
+| Instagram, Reddit | A tested reel and a tested post, respectively, required authentication. Downloads remain unverified. |
+| X | Extraction failed for a tested post. Downloads remain unverified. |
+| TikTok | The application recognizes the platform. Production downloads remain unverified. |
 | Pinterest, Twitch, SoundCloud, Bandcamp | Platform pages are outside the extractor allowlist. A permitted direct file URL or a local file can still be used where compatible. |
+
+The Video Downloader and all eight URL-enabled audio and video tools identify
+recognized platforms and show hosted results based on tested media. If a link
+cannot be used, the tools offer a route to browser-based Upload File and link
+to official platform options where available.
 
 For your own or authorized media, use the official export or download when
 available, then open the resulting file with a browser tool. Examples include
 [YouTube Studio](https://support.google.com/youtube/answer/56100),
+[Meta Accounts Center](https://about.fb.com/news/2023/10/manage-your-information-across-apps/),
 [TikTok Save video](https://support.tiktok.com/en/using-tiktok/exploring-videos/saving-videos),
 [X data archive](https://help.x.com/en/managing-your-account/how-to-download-your-x-archive),
 and [Vimeo's creator-enabled downloads](https://help.vimeo.com/hc/en-us/articles/12426006405265).
@@ -138,7 +147,8 @@ Legend: ✅ implemented **and verified by an automated test that checks the outp
 | SSRF protection (private IPs, metadata endpoints, redirects, DNS) | ✅ | 25+ API tests + e2e |
 | Never bypasses DRM, login, paywalls, private accounts | ✅ by design | no cookies/credentials; DRM formats rejected; generic extractor disabled |
 
-**Honest limits:** Instagram/Facebook content usually requires login, so most links fail by design. Platforms frequently block cloud-server IPs; extraction can break until yt-dlp is updated. See [DEPLOYMENT.md](DEPLOYMENT.md#what-works-for-free).
+Hosted availability varies by post and can change when a source requires
+authentication or refuses server requests. See [DEPLOYMENT.md](DEPLOYMENT.md#what-works-for-free).
 
 ### Platform & UX
 ✅ Landing page · global search (combobox) · command palette (Ctrl/⌘ K) · category filters · favourites & recents (local only) · light/dark/system theme · drag-and-drop, paste and browse uploads · batch processing · per-file progress · cancellation · individual & ZIP downloads · previews (PDF pages, images, audio/video, text) · before/after compare · accessible notifications · skeletons · empty states · 404 · privacy policy · terms · mobile layout (e2e on Pixel 7) · sitemap · robots · Open Graph image · JSON-LD · canonical URLs · security headers/CSP.

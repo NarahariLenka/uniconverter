@@ -4,9 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { API_URL, apiJson, downloadWithProgress, inspectMedia } from "@/lib/api";
-import { parseUrl } from "@/lib/platforms";
+import { detectPlatform, parseUrl } from "@/lib/platforms";
 import { formatBytes, formatDuration } from "@/lib/utils";
 import { Dropzone, validateFiles, type DropzoneProps } from "../framework/dropzone";
+import { OfficialMediaOption, platformHint } from "./platform-help";
 
 interface MediaInfo {
   platform: { id: string; name: string };
@@ -38,6 +39,8 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
   const operation = useRef<AbortController | null>(null);
   const maxBytes = Math.min(dropzone.maxSizeMB, 50) * MB;
   const acceptsAudio = audioInput ?? dropzone.acceptAttr.startsWith("audio/");
+  const platform = metadata?.platform ?? detectPlatform(url);
+  const unavailable = !API_URL || !!error || metadata?.policy.status === "blocked" || !!metadata?.info.is_live;
 
   useEffect(() => () => operation.current?.abort(), []);
 
@@ -125,7 +128,8 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
       {mode === "file" ? <Dropzone {...dropzone} /> : (
         <form className="space-y-3 rounded-lg border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void fetchMedia(); }}>
           <label htmlFor={id} className="block text-sm font-medium">Media URL</label>
-          <input id={id} value={url} onChange={(event) => { setUrl(event.target.value); setError(""); }} inputMode="url" autoComplete="off" spellCheck={false} disabled={!!status || !!metadata} className="w-full rounded-md border border-line bg-bg px-3 py-2" placeholder="https://…" />
+          <input id={id} value={url} onChange={(event) => { setUrl(event.target.value); setError(""); }} inputMode="url" autoComplete="off" spellCheck={false} disabled={!!status || !!metadata} className="w-full rounded-md border border-line bg-bg px-3 py-2" placeholder="https://…" aria-describedby={platform && !metadata ? `${id}-source` : undefined} />
+          {platform && !metadata && <p id={`${id}-source`} className="text-xs text-muted">{platformHint(platform)}</p>}
           {metadata && (
             <div className="space-y-2 text-sm">
               <div className="flex items-start gap-3">
@@ -156,6 +160,12 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
           )}
           {!API_URL && <p role="status">URL import requires the UniConvert processing server.</p>}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          {unavailable && !status && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <OfficialMediaOption platformId={platform?.id} />
+              <Button type="button" variant="secondary" onClick={() => setMode("file")}>Upload a file instead</Button>
+            </div>
+          )}
           {status && <div aria-live="polite" className="space-y-2 text-sm"><p>{status}</p><Progress value={progress} label={status} /></div>}
           <div className="flex flex-wrap gap-2">
             {status ? <Button type="button" variant="secondary" onClick={() => { operation.current?.abort(); setStatus("Cancelling…"); }}>Cancel</Button> : (

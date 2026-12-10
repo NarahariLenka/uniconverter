@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show fixture-based platform availability in the downloader and all eight URL-enabled media tools. Offer official media export options and a direct route to file upload when URL import is unavailable.
+
 - Record bounded YouTube player-request outcomes on inspection failures without logging URLs or responses.
 
 - Distinguish specific YouTube playability challenges and rate limits in diagnostic logs, and publish installed media engine versions in health checks.

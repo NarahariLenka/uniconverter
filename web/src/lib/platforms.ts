@@ -47,5 +47,3 @@ export function detectPlatform(input: string): PlatformInfo | null {
   if (DIRECT_EXT.test(u.pathname)) return { id: "direct", name: "Direct media link" };
   return { id: "unknown", name: "Unrecognised site" };
 }
-
-export const SUPPORTED_PLATFORMS = PLATFORMS.map((p) => p.name);
