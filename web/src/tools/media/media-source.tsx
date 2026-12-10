@@ -3,11 +3,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
-import { API_URL, apiJson, downloadWithProgress, inspectMedia } from "@/lib/api";
-import { detectPlatform, parseUrl } from "@/lib/platforms";
+import { API_URL, apiJson, downloadWithProgress } from "@/lib/api";
+import { detectPlatform } from "@/lib/platforms";
 import { formatBytes, formatDuration } from "@/lib/utils";
 import { Dropzone, validateFiles, type DropzoneProps } from "../framework/dropzone";
-import { OfficialMediaOption, platformHint } from "./platform-help";
+import { OfficialMediaOption } from "./platform-help";
+import { useMediaInspection } from "./use-media-inspection";
 
 interface MediaInfo {
   platform: { id: string; name: string };
@@ -31,7 +32,6 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
   const id = useId();
   const [mode, setMode] = useState<"file" | "url">("file");
   const [url, setUrl] = useState("");
-  const [metadata, setMetadata] = useState<MediaInfo | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -39,31 +39,24 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
   const operation = useRef<AbortController | null>(null);
   const maxBytes = Math.min(dropzone.maxSizeMB, 50) * MB;
   const acceptsAudio = audioInput ?? dropzone.acceptAttr.startsWith("audio/");
+  const inspection = useMediaInspection<MediaInfo>(url, mode === "url" && !!API_URL);
+  const metadata = inspection.data;
   const platform = metadata?.platform ?? detectPlatform(url);
-  const unavailable = !API_URL || !!error || metadata?.policy.status === "blocked" || !!metadata?.info.is_live;
+  const message = error || inspection.error || (metadata?.policy.status === "blocked" ? metadata.policy.reason :
+    metadata?.info.is_live ? "Live media cannot be imported." : "");
+  const unavailable = !API_URL || !!message;
+  const canImport = !!metadata && metadata.policy.status !== "blocked" && !metadata.info.is_live;
 
   useEffect(() => () => operation.current?.abort(), []);
 
   async function fetchMedia() {
-    if (operation.current) return;
-    const parsed = parseUrl(url);
-    if (!parsed) {
-      setError("Enter a valid HTTP or HTTPS media link.");
-      return;
-    }
+    if (operation.current || !inspection.url || !metadata || !canImport || !confirmed) return;
     const ac = new AbortController();
     operation.current = ac;
     setError("");
     setProgress(null);
     let jobId: string | undefined;
     try {
-      if (!metadata) {
-        setStatus("Checking media information…");
-        const result = await inspectMedia<MediaInfo>(parsed.href, ac.signal);
-        if (!ac.signal.aborted) setMetadata(result);
-        return;
-      }
-      if (!confirmed || metadata.policy.status === "blocked" || metadata.info.is_live) return;
       const direct = metadata.formats.direct;
       if (direct?.size && direct.size > maxBytes) {
         throw new Error(`This file exceeds the ${formatBytes(maxBytes)} browser import limit.`);
@@ -76,7 +69,7 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
       // Wait for the job ID even if cancellation occurs during creation so it can be deleted.
       const job = await apiJson<{ id: string }>("/api/media/jobs", {
         method: "POST",
-        body: JSON.stringify({ url: parsed.href, kind, height: kind === "video" ? metadata.formats.heights[0] : undefined, attest: confirmed, max_bytes: maxBytes }),
+        body: JSON.stringify({ url: inspection.url, kind, height: kind === "video" ? metadata.formats.heights[0] : undefined, attest: confirmed, max_bytes: maxBytes }),
         signal: AbortSignal.timeout(120_000),
       });
       jobId = job.id;
@@ -106,7 +99,6 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
       if (result.errors.length) throw new Error(result.errors[0]);
       if (ac.signal.aborted) return;
       dropzone.onFiles(result.ok);
-      setMetadata(null);
       setUrl("");
       setConfirmed(false);
       setMode("file");
@@ -128,8 +120,13 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
       {mode === "file" ? <Dropzone {...dropzone} /> : (
         <form className="space-y-3 rounded-lg border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void fetchMedia(); }}>
           <label htmlFor={id} className="block text-sm font-medium">Media URL</label>
-          <input id={id} value={url} onChange={(event) => { setUrl(event.target.value); setError(""); }} inputMode="url" autoComplete="off" spellCheck={false} disabled={!!status || !!metadata} className="w-full rounded-md border border-line bg-bg px-3 py-2" placeholder="https://…" aria-describedby={platform && !metadata ? `${id}-source` : undefined} />
-          {platform && !metadata && <p id={`${id}-source`} className="text-xs text-muted">{platformHint(platform)}</p>}
+          <input id={id} value={url} onChange={(event) => { setUrl(event.target.value); setConfirmed(false); setError(""); }} inputMode="url" autoComplete="off" spellCheck={false} disabled={!!status} className="w-full rounded-md border border-line bg-bg px-3 py-2" placeholder="https://…" />
+          {inspection.loading && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p role="status">Checking media...</p>
+              <Button type="button" variant="secondary" size="sm" onClick={inspection.cancel}>Cancel analysis</Button>
+            </div>
+          )}
           {metadata && (
             <div className="space-y-2 text-sm">
               <div className="flex items-start gap-3">
@@ -148,9 +145,7 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
                   ].filter(Boolean).join(" · ")}</p>
                 </div>
               </div>
-              {metadata.info.is_live && <p>Live media cannot be imported.</p>}
-              <p>{metadata.policy.reason}</p>
-              {metadata.policy.status !== "blocked" && !metadata.info.is_live && (
+              {canImport && (
                 <label className="flex items-start gap-2">
                   <input className="mt-1" type="checkbox" checked={confirmed} disabled={!!status} onChange={(event) => setConfirmed(event.target.checked)} />
                   <span>I own this media or have permission to download and process it under the platform’s terms.</span>
@@ -159,22 +154,22 @@ export function MediaSource({ audioInput, ...dropzone }: DropzoneProps & { audio
             </div>
           )}
           {!API_URL && <p role="status">URL import requires the UniConvert processing server.</p>}
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          {unavailable && !status && (
+          {message && <p role="alert" className="text-sm text-danger">{message}</p>}
+          {(unavailable || inspection.canRetry) && !status && (
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <OfficialMediaOption platformId={platform?.id} />
+              {inspection.canRetry && <Button type="button" variant="secondary" onClick={inspection.retry}>Retry analysis</Button>}
               <Button type="button" variant="secondary" onClick={() => setMode("file")}>Upload a file instead</Button>
+              {platform && <details className="basis-full text-muted">
+                <summary className="cursor-pointer">Media import help</summary>
+                <p className="my-2">Import media you own or have permission to save.</p>
+                <OfficialMediaOption platformId={platform.id} />
+              </details>}
             </div>
           )}
           {status && <div aria-live="polite" className="space-y-2 text-sm"><p>{status}</p><Progress value={progress} label={status} /></div>}
           <div className="flex flex-wrap gap-2">
-            {status ? <Button type="button" variant="secondary" onClick={() => { operation.current?.abort(); setStatus("Cancelling…"); }}>Cancel</Button> : (
-              <>
-                <Button type="submit" variant="primary" disabled={!API_URL || !url.trim() || (!!metadata && (!confirmed || metadata.policy.status === "blocked" || metadata.info.is_live))}>
-                  {error ? "Try Again" : metadata ? "Import Media" : "Fetch Media"}
-                </Button>
-                {metadata && <Button type="button" variant="secondary" onClick={() => { setMetadata(null); setConfirmed(false); setError(""); }}>Change URL</Button>}
-              </>
+            {status ? <Button type="button" variant="secondary" onClick={() => { operation.current?.abort(); setStatus("Cancelling…"); }}>Cancel</Button> : canImport && (
+              <Button type="submit" variant="primary" disabled={!confirmed}>Import Media</Button>
             )}
           </div>
         </form>

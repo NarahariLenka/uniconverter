@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Automatically inspect a pasted media URL after a short debounce. Keep downloads and imports explicit, offer analysis cancellation and retry, and move export links and permission details into compact help.
+- Normalize YouTube watch, Shorts, short and Music links to the explicitly named video. Ask for an individual video when the link identifies only a playlist.
+
 - Show fixture-based platform availability in the downloader and all eight URL-enabled media tools. Offer official media export options and a direct route to file upload when URL import is unavailable.
 
 - Record bounded YouTube player-request outcomes on inspection failures without logging URLs or responses.

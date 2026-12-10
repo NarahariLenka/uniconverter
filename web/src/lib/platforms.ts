@@ -47,3 +47,24 @@ export function detectPlatform(input: string): PlatformInfo | null {
   if (DIRECT_EXT.test(u.pathname)) return { id: "direct", name: "Direct media link" };
   return { id: "unknown", name: "Unrecognised site" };
 }
+
+export function mediaInspectionTarget(input: string): { url?: string; error?: string } {
+  const url = parseUrl(input);
+  if (!url) return {};
+  const platform = detectPlatform(input);
+  if (platform?.id === "youtube") {
+    const parts = url.pathname.split("/").filter(Boolean);
+    const shortHost = url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be");
+    const id = shortHost ? parts[0] : url.pathname === "/watch" ? url.searchParams.get("v") :
+      ["shorts", "embed", "live"].includes(parts[0]) ? parts[1] : null;
+    if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return { url: `https://www.youtube.com/watch?v=${id}` };
+    if (url.searchParams.has("list") || url.pathname === "/playlist") {
+      return { error: "Open a video in the playlist and paste its video link." };
+    }
+    return { error: "Paste a complete YouTube video link." };
+  }
+  if (platform?.id === "unknown") return { error: "This source isn’t supported. Try a direct media link." };
+  if (url.pathname === "/") return {};
+  url.hash = "";
+  return { url: url.href };
+}

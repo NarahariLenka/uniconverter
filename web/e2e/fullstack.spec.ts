@@ -127,12 +127,11 @@ test("pdf-to-excel: clear message when no tables exist", async ({ page }) => {
 test("downloader: YouTube non-CC video is refused with official alternatives", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await expect(page.getByText("YouTube. Hosted requests have been refused for some videos.")).toBeVisible();
-  await page.getByRole("button", { name: "Analyse" }).click();
   // Cloud IPs are sometimes blocked by YouTube; either outcome must be honest and offer no download.
-  const refused = page.getByText("Download not available for this video");
+  const refused = page.getByRole("alert").filter({ hasText: /license|licence/i });
   const blockedByPlatform = page.getByRole("alert").filter({ hasText: /refus|sign|verification|unavailable|could not be retrieved|restrict|too many requests/i });
   await expect(refused.or(blockedByPlatform).first()).toBeVisible({ timeout: 180_000 });
+  await page.getByText("Download help and permissions", { exact: true }).click();
   await expect(page.getByRole("link", { name: /YouTube Studio or Takeout/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Download$/ })).toHaveCount(0);
 });
@@ -140,15 +139,12 @@ test("downloader: YouTube non-CC video is refused with official alternatives", a
 test("downloader: private network URLs are rejected", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("http://169.254.169.254/latest/meta-data/video.mp4");
-  await page.getByRole("button", { name: "Analyse" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /private or local network/ })).toBeVisible({ timeout: 180_000 });
 });
 
 test("downloader: permitted video downloads as a real MP4", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm");
-  await page.getByRole("button", { name: "Analyse" }).click();
-  await expect(page.getByText("Download permitted")).toBeVisible({ timeout: 180_000 });
   await expect(page.getByRole("heading", { name: "Big Buck Bunny 4K" })).toBeVisible();
   await page.getByText("MP4 · 240p").click();
   const [d] = await Promise.all([page.waitForEvent("download", { timeout: 360_000 }), page.getByRole("button", { name: /^Download$/ }).click()]);
@@ -162,8 +158,6 @@ test("downloader: permitted video downloads as a real MP4", async ({ page }) => 
 test("downloader: audio-only MP3", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm");
-  await page.getByRole("button", { name: "Analyse" }).click();
-  await expect(page.getByText("Download permitted")).toBeVisible({ timeout: 180_000 });
   await page.getByText("Audio only · MP3").click();
   const [d] = await Promise.all([page.waitForEvent("download", { timeout: 360_000 }), page.getByRole("button", { name: /^Download$/ }).click()]);
   expect(d.suggestedFilename()).toMatch(/\.mp3$/);
@@ -173,8 +167,6 @@ test("downloader: audio-only MP3", async ({ page }) => {
 test("downloader: cancel stops a running download", async ({ page }) => {
   await openTool(page, "video-downloader");
   await page.getByLabel("Video link").fill("https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm");
-  await page.getByRole("button", { name: "Analyse" }).click();
-  await expect(page.getByText("Download permitted")).toBeVisible({ timeout: 180_000 });
   await page.getByText("MP4 · 480p").click();
   await page.getByRole("button", { name: /^Download$/ }).click();
   await page.getByRole("button", { name: "Cancel download" }).click({ timeout: 60_000 });
