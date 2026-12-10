@@ -36,7 +36,10 @@ log = logging.getLogger(__name__)
 
 
 class MediaError(Exception):
-    def __init__(self, message: str, status: int = 422, code: str | None = None, *, upstream_status: int | None = None):
+    def __init__(
+        self, message: str, status: int = 422, code: str | None = None, *,
+        upstream_status: int | None = None, signal: str | None = None,
+    ):
         super().__init__(message)
         self.status = status
         self.code = code or {
@@ -44,6 +47,7 @@ class MediaError(Exception):
             429: "server-busy", 503: "server-busy", 504: "timeout",
         }.get(status, "unsupported-format")
         self.upstream_status = upstream_status
+        self.signal = signal
         self.diagnostic_id = uuid.uuid4().hex
 
     def public(self) -> dict:
@@ -82,20 +86,20 @@ def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | 
     causes = list(_failure_causes(exc)) if exc else []
     locations = {}
     for cause in causes:
-        location = None
+        frames = []
         frame = cause.__traceback__
         while frame is not None:
             module = frame.tb_frame.f_globals.get("__name__", "")
             if module.startswith(("yt_dlp.extractor.", "yt_dlp.networking.", "app.security.")):
-                location = f"{module}.{frame.tb_frame.f_code.co_name}:{frame.tb_lineno}"
+                frames.append(f"{module}.{frame.tb_frame.f_code.co_name}:{frame.tb_lineno}")
             frame = frame.tb_next
-        if location:
+        for location in reversed(frames[-2:]):
             locations[location] = None
     types = ",".join(type(cause).__name__ for cause in causes) or "-"
     log.warning(
-        "media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s locations=%s",
+        "media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s signal=%s causes=%s locations=%s",
         error.diagnostic_id, stage, platform, error.code, error.status, error.upstream_status,
-        types, ",".join(list(locations)[:6]) or "-",
+        error.signal or "-", types, ",".join(list(locations)[:6]) or "-",
     )
 
 
@@ -135,8 +139,23 @@ def _friendly_ydl_error(exc: Exception) -> MediaError:
 
     causes = list(_failure_causes(exc))
     low = re.sub(r"https?://\S+", "", str(exc), flags=re.IGNORECASE).lower()
-    if any(token in low for token in ("confirm you're not a bot", "confirm you’re not a bot", "captcha")):
-        return MediaError("The platform requires a human verification check for requests from our server.", 502, "source-access-restricted")
+    if isinstance(exc, (DownloadError, ExtractorError)):
+        normalized = low.replace("’", "'")
+        signal = None
+        if "sign in to confirm you're not a bot" in normalized:
+            signal = "bot-verification"
+        elif "requiring a captcha challenge before playback" in normalized:
+            signal = "playback-captcha"
+        if signal:
+            return MediaError(
+                "The platform requires a human verification check for requests from our server.",
+                502, "source-access-restricted", signal=signal,
+            )
+        if "has been rate-limited by youtube" in normalized:
+            return MediaError(
+                "YouTube is temporarily rate limiting this server's requests. Try again later.",
+                503, "source-rate-limited", signal="youtube-playback-rate-limit",
+            )
     for cause in causes:
         if isinstance(cause, HTTPError):
             return _upstream_error(cause.status)

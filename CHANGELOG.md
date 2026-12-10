@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Distinguish specific YouTube playability challenges and rate limits in diagnostic logs, and publish installed media engine versions in health checks.
+
+- Document verified hosted media results, platform limitations and official export options. Remove obsolete proxy troubleshooting guidance.
+
 - Distinguish unverified YouTube license metadata from a reported license that does not permit download under the app policy.
 - Prefer explicit audio-only MP3 derivatives when a source omits their video codec metadata.
 
