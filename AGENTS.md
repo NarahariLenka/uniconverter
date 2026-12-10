@@ -60,4 +60,5 @@ Keep the default MP3 output bitrate at 192 kbps for existing API clients.
 Keep the README media availability table tied to fixture-level production
 evidence. Record inspection and actual downloads separately. For production
 extraction failures, search the Render service's Logs by `diagnostic_id`.
-Use the warning's stage, cause types and code locations in reports.
+Use the warning's stage, cause types and code locations in reports. For
+YouTube inspection, `player_trace` identifies fixed operations and outcomes.

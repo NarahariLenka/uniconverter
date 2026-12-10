@@ -5,9 +5,12 @@ from __future__ import annotations
 import socket
 import urllib.error
 import urllib.request
+from collections import deque
+from urllib.parse import urlsplit
 
 from yt_dlp import YoutubeDL
 from yt_dlp.networking import _urllib as networking
+from yt_dlp.networking.exceptions import HTTPError, RequestError
 from yt_dlp.utils import DownloadError
 
 from .ssrf import UnsafeURLError, normalize_url, resolve_public
@@ -21,6 +24,36 @@ class _QuietLogger:
         pass
 
     warning = error = debug
+
+
+class _PlayerDiagnostics(_QuietLogger):
+    """Retain fixed operation and outcome labels for one YouTube inspection."""
+
+    def __init__(self):
+        self.events = deque(maxlen=20)
+
+    def warning(self, message):
+        text = str(message).lower()
+        if "failed to parse json" in text:
+            self.events.append("json-parse-failed")
+        elif "incomplete data received" in text:
+            self.events.append("incomplete-api-data")
+
+    @staticmethod
+    def operation(request):
+        try:
+            url = urlsplit(request if isinstance(request, str) else getattr(request, "url", ""))
+        except ValueError:
+            return None
+        if url.hostname not in {"www.youtube.com", "m.youtube.com", "music.youtube.com", "youtubei.googleapis.com"}:
+            return None
+        if url.path == "/watch":
+            return "watch"
+        if url.path in {"/youtubei/v1/player", "/youtubei/v1/next"}:
+            return url.path.rsplit("/", 1)[-1]
+        if url.path.startswith("/s/player/"):
+            return "player-js"
+        return None
 
 
 def _connect(address, timeout, source_address=None):
@@ -71,7 +104,8 @@ class _GuardedRH(networking.UrllibRH):
 
 
 class GuardedYoutubeDL(YoutubeDL):
-    def __init__(self, params):
+    def __init__(self, params, *, trace_player=False):
+        self.player_diagnostics = _PlayerDiagnostics() if trace_player else None
         super().__init__({
             **params,
             "proxy": "",
@@ -81,8 +115,25 @@ class GuardedYoutubeDL(YoutubeDL):
             "external_downloader_args": {"ffmpeg_i": LOCAL_FFMPEG_INPUT},
             "postprocessor_args": {"merger+ffmpeg_i": LOCAL_FFMPEG_INPUT},
             "fixup": "never",
-            "logger": _QuietLogger(),
+            "logger": self.player_diagnostics or _QuietLogger(),
+            "no_warnings": False if trace_player else params.get("no_warnings", False),
         })
+
+    def urlopen(self, request):
+        trace = self.player_diagnostics
+        operation = trace.operation(request) if trace else None
+        if operation is None:
+            return super().urlopen(request)
+        try:
+            response = super().urlopen(request)
+        except HTTPError as exc:
+            trace.events.append(f"{operation}:http-{exc.status}")
+            raise
+        except RequestError as exc:
+            trace.events.append(f"{operation}:{type(exc).__name__}/{type(exc.cause).__name__}")
+            raise
+        trace.events.append(f"{operation}:http-{response.status}")
+        return response
 
     def build_request_director(self, handlers, preferences=None):
         return super().build_request_director([_GuardedRH])

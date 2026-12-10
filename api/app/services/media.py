@@ -82,7 +82,9 @@ def _failure_causes(exc: Exception):
             pending.append(exc_info[1])
 
 
-def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | None = None) -> None:
+def _log_failure(
+    stage: str, platform: str, error: MediaError, exc: Exception | None = None, *, player_trace=(),
+) -> None:
     causes = list(_failure_causes(exc)) if exc else []
     locations = {}
     for cause in causes:
@@ -97,9 +99,9 @@ def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | 
             locations[location] = None
     types = ",".join(type(cause).__name__ for cause in causes) or "-"
     log.warning(
-        "media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s signal=%s causes=%s locations=%s",
+        "media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s signal=%s causes=%s locations=%s player_trace=%s",
         error.diagnostic_id, stage, platform, error.code, error.status, error.upstream_status,
-        error.signal or "-", types, ",".join(list(locations)[:6]) or "-",
+        error.signal or "-", types, ",".join(list(locations)[:6]) or "-", ",".join(player_trace) or "-",
     )
 
 
@@ -207,12 +209,17 @@ def inspect(url: str) -> dict:
         error = MediaError("The media extraction engine is unavailable.", 503, "engine-unavailable")
         _log_failure("extractor-init", platform.id, error, exc)
         raise error from exc
+    ydl = None
     try:
-        with GuardedYoutubeDL(_ydl_opts(platform, {"skip_download": True, "extract_flat": False, "format": "b/bv/ba"})) as ydl:
+        with GuardedYoutubeDL(
+            _ydl_opts(platform, {"skip_download": True, "extract_flat": False, "format": "b/bv/ba"}),
+            trace_player=platform.id == "youtube",
+        ) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:  # noqa: BLE001 - yt-dlp raises many types
         error = _friendly_ydl_error(exc)
-        _log_failure("extractor-inspect", platform.id, error, exc)
+        trace = getattr(ydl, "player_diagnostics", None)
+        _log_failure("extractor-inspect", platform.id, error, exc, player_trace=trace.events if trace else ())
         raise error from exc
     if not info:
         raise MediaError("No media was found at this link.", 404, "media-unavailable")
