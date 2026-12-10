@@ -1,8 +1,10 @@
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import requires, version
 
 import pytest
+from packaging.requirements import Requirement
 from yt_dlp.networking.exceptions import RequestError
 from yt_dlp.utils import DownloadError
 
@@ -25,6 +27,19 @@ def test_extractor_human_verification_is_classified_as_source_restriction():
     error = media._friendly_ydl_error(DownloadError("ERROR: Sign in to confirm you’re not a bot"))
     assert error.code == "source-access-restricted"
     assert error.upstream_status is None
+
+
+def test_extractor_uses_only_local_deno_components():
+    with extractor.GuardedYoutubeDL({"js_runtimes": {"node": {}}, "remote_components": {"ejs:npm"}}) as ydl:
+        assert ydl.params["js_runtimes"] == {"deno": {}}
+        assert not ydl.params["remote_components"]
+
+
+def test_bundled_ejs_matches_extractor_requirement():
+    pytest.importorskip("yt_dlp_ejs")
+    ejs_requirement = next(requirement for requirement in map(Requirement, requires("yt-dlp") or [])
+                           if requirement.name == "yt-dlp-ejs")
+    assert version("yt-dlp-ejs") in ejs_requirement.specifier
 
 
 def test_extractor_pins_connections_and_rechecks_redirects(monkeypatch):

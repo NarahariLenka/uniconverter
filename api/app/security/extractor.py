@@ -75,6 +75,8 @@ class GuardedYoutubeDL(YoutubeDL):
         super().__init__({
             **params,
             "proxy": "",
+            "js_runtimes": {"deno": {}},
+            "remote_components": set(),
             "external_downloader": "native",
             "external_downloader_args": {"ffmpeg_i": LOCAL_FFMPEG_INPUT},
             "postprocessor_args": {"merger+ffmpeg_i": LOCAL_FFMPEG_INPUT},

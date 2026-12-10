@@ -113,16 +113,20 @@ def _has(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
+def _package_version(name: str) -> str | None:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
 @app.get("/api/health")
 async def health():
     ffmpeg = bool(settings.ffmpeg_location or shutil.which("ffmpeg"))
-    try:
-        ytdlp_version = version("yt-dlp")
-    except PackageNotFoundError:
-        ytdlp_version = None
     return {
         "version": __version__,
-        "engineVersions": {"ytdlp": ytdlp_version},
+        "engineVersions": {"ytdlp": _package_version("yt-dlp"), "ytdlpEjs": _package_version("yt-dlp-ejs")},
+        "runtime": {"deno": shutil.which("deno") is not None},
         "engines": {
             "libreoffice": soffice_binary() is not None,
             "pdf2docx": _has("pdf2docx"),

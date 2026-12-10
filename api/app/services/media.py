@@ -44,9 +44,10 @@ class MediaError(Exception):
             429: "server-busy", 503: "server-busy", 504: "timeout",
         }.get(status, "unsupported-format")
         self.upstream_status = upstream_status
+        self.diagnostic_id = uuid.uuid4().hex
 
     def public(self) -> dict:
-        return {"detail": str(self), "code": self.code}
+        return {"detail": str(self), "code": self.code, "diagnostic_id": self.diagnostic_id}
 
 
 def _upstream_error(status: int) -> MediaError:
@@ -79,8 +80,8 @@ def _failure_causes(exc: Exception):
 
 def _log_failure(stage: str, platform: str, error: MediaError, exc: Exception | None = None) -> None:
     types = ",".join(type(cause).__name__ for cause in _failure_causes(exc)) if exc else "-"
-    log.warning("media stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s",
-                stage, platform, error.code, error.status, error.upstream_status, types)
+    log.warning("media diagnostic_id=%s stage=%s platform=%s code=%s status=%d upstream_status=%s causes=%s",
+                error.diagnostic_id, stage, platform, error.code, error.status, error.upstream_status, types)
 
 
 # ------------------------------------------------------------------ yt-dlp

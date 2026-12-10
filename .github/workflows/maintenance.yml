@@ -5,7 +5,6 @@ name: Maintenance
 on:
   schedule:
     - cron: "17 3 * * 1"     # every Monday 03:17 UTC: production health check
-    - cron: "41 4 1,15 * *"  # 1st and 15th: rebuild API with the newest yt-dlp
   workflow_dispatch:
 
 permissions:
@@ -45,24 +44,6 @@ jobs:
           gh issue create --repo "$GITHUB_REPOSITORY" \
             --title "Production health check failed ($(date -u +%F))" \
             --body "The scheduled health check failed. Logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-
-  refresh-api:
-    name: Rebuild API with the newest yt-dlp (tested first)
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 4 1,15 * *'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build image and run the full API test suite inside it
-        run: |
-          docker build --pull -t uniconvert-api ./api
-          docker run --rm -v "$PWD/api/tests:/srv/tests:ro" -v "$PWD/api/pytest.ini:/srv/pytest.ini:ro" \
-            uniconvert-api sh -c "pip install --user -q pytest==9.2.0 python-docx==1.2.0 && python -m pytest -p no:cacheprovider"
-      - name: Redeploy on Render only if tests passed
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: |
-          [ -n "$RENDER_DEPLOY_HOOK_URL" ] || { echo "::warning::No deploy hook secret"; exit 0; }
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null && echo "Render rebuild triggered"
 
   keepalive:
     name: Keep scheduled workflows enabled
