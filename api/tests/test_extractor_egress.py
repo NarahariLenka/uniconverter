@@ -23,9 +23,31 @@ def test_tiktok_short_links_select_only_permitted_extractors(url):
         assert {ie.IE_NAME.lower() for ie in ydl._ies.values()} == {"tiktok", "vm.tiktok"}
 
 
-def test_extractor_human_verification_is_classified_as_source_restriction():
-    error = media._friendly_ydl_error(DownloadError("ERROR: Sign in to confirm you’re not a bot"))
+@pytest.mark.parametrize(("message", "signal"), [
+    ("Sign in to confirm you’re not a bot", "bot-verification"),
+    ("YouTube is requiring a captcha challenge before playback", "playback-captcha"),
+])
+def test_extractor_human_verification_is_classified_as_source_restriction(message, signal, caplog):
+    exc = DownloadError(message + " https://example.org/?token=private-test-value")
+    error = media._friendly_ydl_error(exc)
     assert error.code == "source-access-restricted"
+    assert error.upstream_status is None
+    media._log_failure("extractor-inspect", "youtube", error, exc)
+    assert f"signal={signal}" in caplog.text
+    assert "private-test-value" not in caplog.text
+
+
+def test_extractor_does_not_classify_arbitrary_captcha_mentions_as_verification():
+    error = media._friendly_ydl_error(DownloadError("ERROR: Unable to parse captcha metadata field"))
+    assert error.code == "extraction-failed"
+
+
+def test_youtube_playability_rate_limit_is_distinct_from_generic_extraction_failure():
+    error = media._friendly_ydl_error(DownloadError(
+        "This content isn't available, try again later. The current session has been rate-limited by YouTube."
+    ))
+    assert error.code == "source-rate-limited"
+    assert error.status == 503
     assert error.upstream_status is None
 
 

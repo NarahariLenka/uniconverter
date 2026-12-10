@@ -56,3 +56,8 @@ download, and a 720p platform video cap. Render can sleep, restart, and lose
 temporary jobs. Some platforms reject cloud-origin requests. Record support
 only where a permitted live download has been verified.
 Keep the default MP3 output bitrate at 192 kbps for existing API clients.
+
+Keep the README media availability table tied to fixture-level production
+evidence. Record inspection and actual downloads separately. For production
+extraction failures, search the Render service's Logs by `diagnostic_id`.
+Use the warning's stage, cause types and code locations in reports.

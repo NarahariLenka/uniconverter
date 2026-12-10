@@ -9,7 +9,9 @@ import asyncio
 import contextlib
 import importlib.util
 import logging
+import re
 import shutil
+import subprocess
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
 
@@ -23,7 +25,7 @@ from .routers import convert, media as media_router
 from .services import media
 from .services.convert import soffice_binary
 
-__version__ = "1.1.4"
+__version__ = "1.1.5"
 log = logging.getLogger("uniconvert")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -50,10 +52,11 @@ async def _janitor() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     # Start clean: nothing from a previous run may survive a restart.
     shutil.rmtree(settings.tmp_root, ignore_errors=True)
     settings.tmp_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    app.state.binary_versions = await asyncio.to_thread(_binary_versions)
     task = asyncio.create_task(_janitor())
     yield
     task.cancel()
@@ -120,12 +123,35 @@ def _package_version(name: str) -> str | None:
         return None
 
 
+def _binary_versions() -> dict[str, str | None]:
+    versions = {}
+    for name, path, flag in (
+        ("deno", shutil.which("deno"), "--version"),
+        ("ffmpeg", media._ffmpeg(), "-version"),
+        ("ffprobe", shutil.which("ffprobe"), "-version"),
+    ):
+        versions[name] = None
+        if not path:
+            continue
+        try:
+            result = subprocess.run([path, flag], capture_output=True, timeout=3, check=True)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        match = re.match(rb"\S+ (?:version )?([0-9A-Za-z.+~:_-]{1,100})(?:\s|$)", result.stdout)
+        if match:
+            versions[name] = match[1].decode("ascii")
+    return versions
+
+
 @app.get("/api/health")
-async def health():
+async def health(request: Request):
     ffmpeg = bool(settings.ffmpeg_location or shutil.which("ffmpeg"))
     return {
         "version": __version__,
-        "engineVersions": {"ytdlp": _package_version("yt-dlp"), "ytdlpEjs": _package_version("yt-dlp-ejs")},
+        "engineVersions": {
+            "ytdlp": _package_version("yt-dlp"), "ytdlpEjs": _package_version("yt-dlp-ejs"),
+            **getattr(request.app.state, "binary_versions", {}),
+        },
         "runtime": {"deno": shutil.which("deno") is not None},
         "engines": {
             "libreoffice": soffice_binary() is not None,

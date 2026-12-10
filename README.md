@@ -41,6 +41,30 @@ Some Dailymotion links require browser impersonation, which the guarded
 outbound transport does not support.
 The Video Downloader offers 128, 192 and 256 kbps for MP3 output.
 
+### Media URL availability
+
+The hosted results below describe specific production fixtures. A recognized
+platform can return different results for other links.
+
+| Source | Hosted result |
+| --- | --- |
+| Wikimedia Commons | Verified MP4 and MP3 downloads and URL imports in all eight browser tools. |
+| Internet Archive | Verified MP3 download from a permitted item with an audio-only derivative. |
+| Direct media links | Verified MDN MP4 import and direct MP3 download. The MDN WebM fixture passed inspection. An upstream host can still deny access to a direct file. |
+| YouTube | One tested fixture triggered human verification on Render. An additional public-domain fixture returned an extraction error. If inspection succeeds, the app requires a confirmed Creative Commons Attribution license. Shorts and Music downloads remain unverified. |
+| Vimeo | The tested fixture required authentication. |
+| Dailymotion | The tested fixture required browser impersonation outside the guarded transport's capabilities. |
+| TED | One public talk passed production metadata inspection. Download and conversion remain unverified. |
+| Instagram, Facebook, TikTok, X, Reddit | The application recognizes these sources. Production downloads remain unverified. |
+| Pinterest, Twitch, SoundCloud, Bandcamp | Platform pages are outside the extractor allowlist. A permitted direct file URL or a local file can still be used where compatible. |
+
+For your own or authorized media, use the official export or download when
+available, then open the resulting file with a browser tool. Examples include
+[YouTube Studio](https://support.google.com/youtube/answer/56100),
+[TikTok Save video](https://support.tiktok.com/en/using-tiktok/exploring-videos/saving-videos),
+[X data archive](https://help.x.com/en/managing-your-account/how-to-download-your-x-archive),
+and [Vimeo's creator-enabled downloads](https://help.vimeo.com/hc/en-us/articles/12426006405265).
+
 Legend: ✅ implemented **and verified by an automated test that checks the output file** · ☑️ implemented, verified manually or by build/unit level only · ⚠️ implemented with a documented limitation.
 "Runs in" — 🖥 the user's browser, ☁️ the processing API.
 
@@ -174,7 +198,9 @@ cd ../api && python -m pytest              # API tests
 | “Too many requests” | Per-IP rate limit (defaults: 10 conversions/min, 20 media requests/min). Adjust via env. |
 | Word/Excel/PowerPoint → PDF returns 503 | LibreOffice isn't installed where the API runs. Use the Docker image. |
 | Downloader: “requires signing in or is private” | Expected for private/login-only content. UniConvert never uses accounts. |
-| Downloader: platform “refusing requests” | The platform blocks your server's IP (common on cloud hosts). See `MEDIA_PROXY` in DEPLOYMENT.md, or update yt-dlp. |
+| Downloader: platform refused access | The source denied the request or asked for verification. Use an official export, local upload or another authorized source. |
+| Downloader: temporarily unavailable | A transient source error or rate limit can clear. Retry later. |
+| Downloader: license could not be verified | The extractor did not confirm the required license. Use an official export or a file you already have permission to use. |
 | WebP output fails on Safari < 17 | Safari couldn't encode WebP before v17. Use another browser or format. |
 | Very large files crash the tab | In-browser tools are limited by device memory (~700 MB media, a few hundred MB for PDFs). Use smaller files. |
 | `npm run build` fails fetching Google Fonts | The build downloads fonts once; check network access. |
