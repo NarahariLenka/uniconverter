@@ -52,7 +52,9 @@ test jobs. Dependabot proposes yt-dlp, EJS and Deno updates for review and
 Docker CI. Keep EJS bundled locally and remote components disabled.
 Verify real deployed revisions and engine availability after merging. The
 checked-in Free blueprint sets 20 MB uploads, 200 MB downloads, one concurrent
-download, and a 720p platform video cap. Render can sleep, restart, and lose
+download, one concurrent inspection, and a 720p platform video cap. Both
+inspection endpoints share a limit with no waiting queue. A timed-out HTTP
+request holds its slot until the worker finishes. Render can sleep, restart, and lose
 temporary jobs. Some platforms reject cloud-origin requests. Record support
 only where a permitted live download has been verified.
 
@@ -62,6 +64,9 @@ explicit download or import action. YouTube links with an explicit video ID
 select that video. Playlist-only links require an individual video URL.
 Preserve the browser upload fallback when a URL cannot be used.
 Keep the default MP3 output bitrate at 192 kbps for existing API clients.
+Select extraction by source capability. Require a permitted live fixture and
+guarded egress before adding a provider. An upstream refusal, authentication
+requirement, rate limit, or DRM response is terminal for that request.
 
 Keep the README media availability table tied to fixture-level production
 evidence. Record inspection and actual downloads separately. For production

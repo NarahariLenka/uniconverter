@@ -41,6 +41,19 @@ Some Dailymotion links require browser impersonation, which the guarded
 outbound transport does not support.
 The Video Downloader offers 128, 192 and 256 kbps for MP3 output.
 
+Direct file links use validated HTTP streaming. Allowlisted platform pages use
+guarded yt-dlp for extraction, with FFmpeg restricted to local processing.
+The Render configuration allows one inspection and one download at a time.
+When the inspection slot is occupied, the API returns a retryable busy
+response without queuing more extraction work. Direct metadata checks and the
+policy re-check before job creation share this limit.
+
+Additional providers require an authorized fixture showing a coverage gain,
+equivalent outbound validation, and resource use within the existing free
+deployment. Cobalt's platform adapters and response model inform that design.
+Its hosted API requires the operator's permission. gallery-dl targets galleries
+and collections and is not used for single-video quality selection.
+
 ### Media URL availability
 
 The hosted results below describe specific production fixtures. A recognized

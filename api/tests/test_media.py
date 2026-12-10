@@ -1,5 +1,6 @@
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import json
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from app.routers import media as media_router
 from app.services import media
 from tests.conftest import tmp_leftovers
 from app.security import ssrf
@@ -35,6 +37,39 @@ def _fake_info(status="attestation", is_live=False, url="https://vimeo.com/123")
         "info": {"title": "t", "duration": 3, "thumbnail": None, "uploader": None, "license": None, "webpage_url": url, "is_live": is_live},
         "formats": {"heights": [720], "audio": True, "direct": None},
     }
+
+
+def test_inspection_timeout_still_bounds_workers_for_both_endpoints(client, monkeypatch):
+    started = threading.Event()
+    finish = threading.Event()
+    slots = threading.BoundedSemaphore(1)
+    calls = []
+    body = {"url": "https://vimeo.com/123"}
+
+    def inspect(url):
+        calls.append(url)
+        started.set()
+        assert finish.wait(5)
+        return _fake_info()
+
+    monkeypatch.setattr(media_router, "inspection_slots", slots)
+    monkeypatch.setattr(media_router, "INSPECTION_TIMEOUT", 0.5)
+    monkeypatch.setattr(media, "inspect", inspect)
+    with ThreadPoolExecutor(max_workers=1) as requests:
+        result = requests.submit(client.post, "/api/media/inspect", json=body)
+        try:
+            assert started.wait(3)
+            assert result.result(timeout=3).status_code == 504
+            for path in ("/api/media/inspect", "/api/media/jobs"):
+                rejected = client.post(path, json=body)
+                assert rejected.status_code == 503
+                assert rejected.json()["code"] == "server-busy"
+            assert calls == [body["url"]]
+        finally:
+            finish.set()
+    assert slots.acquire(timeout=3)
+    slots.release()
+    assert client.post("/api/media/inspect", json=body).status_code == 200
 
 
 def test_job_requires_attestation(client, monkeypatch):
