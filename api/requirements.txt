@@ -2,7 +2,7 @@
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
 python-multipart==0.0.34
-httpx==0.28.1
+httpx==0.29.0
 nh3==0.3.8
 pymupdf==2.2          # AGPL-3.0 — the project is AGPL-3.0 to comply
 pdf2docx==0.5.13
